@@ -1,7 +1,7 @@
 package com.eshop.demo.entity;
 
 public enum StatusPedido {
-    PENDENTE,
+    CRIADO,
     CONFIRMADO,
     CANCELADO,
     CONCLUIDO

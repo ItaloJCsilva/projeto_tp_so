@@ -6,7 +6,7 @@ E-commerce de eletrônicos e hardware. O banco de dados é um MySQL 8 executado 
 
 ```text
 projeto_tp_so/
-├── back/demo/                  # Backend Spring Boot 4.2.0
+├── back/demo/                  # Backend Spring Boot 3.5.16 (Spring Security 6)
 ├── database/scripts/init.sql   # Schema inicial do banco
 ├── docker-compose.yml          # MySQL 8
 ├── .env.example                # Modelo das variáveis de ambiente
@@ -236,7 +236,7 @@ Restrições relevantes:
 - `usuario.email` é `UNIQUE`.
 - `senha_hash`, `nome`, `preco`, `estoque`, `quantidade` e chaves estrangeiras são `NOT NULL`.
 - `papel` aceita `ADMIN` ou `CLIENTE`.
-- `status` aceita `PENDENTE`, `CONFIRMADO`, `CANCELADO` ou `CONCLUIDO`.
+- `status` aceita `CRIADO`, `CONFIRMADO`, `CANCELADO` ou `CONCLUIDO`.
 - `quantidade` deve ser maior que zero.
 
 ## 8. Solução de problemas
@@ -284,3 +284,182 @@ docker compose up -d
 ### Erro de acesso negado
 
 Confira se `MYSQL_PASSWORD` no `.env` é igual à senha usada pela aplicação e se o usuário `loja` foi criado. O usuário é criado pelo container na primeira inicialização.
+
+## 9. API, autenticação e dados iniciais
+
+### Usuário ADMIN inicial
+
+Na primeira execução, o backend cria um usuário `ADMIN` se o e-mail ainda não existir:
+
+| Variável | Padrão (desenvolvimento) |
+|---|---|
+| `ADMIN_EMAIL` | `admin@loja.com` |
+| `ADMIN_PASSWORD` | `Admin@12345` |
+
+Esses valores são apenas para desenvolvimento. Em produção, defina `ADMIN_EMAIL` e `ADMIN_PASSWORD` no ambiente/Secret.
+
+### Novas variáveis do backend
+
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `JWT_SECRET` | segredo de desenvolvimento (52 bytes) | Chave HS256; mínimo de 32 bytes |
+| `JWT_EXPIRATION_MINUTES` | `120` | Validade do token (2 horas) |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:4200` | Origens permitidas, separadas por vírgula |
+| `ADMIN_EMAIL` | `admin@loja.com` | E-mail do ADMIN inicial |
+| `ADMIN_PASSWORD` | `Admin@12345` | Senha do ADMIN inicial |
+| `JPA_SHOW_SQL` | `false` | Habilita o log das queries do Hibernate |
+
+### Dados de exemplo
+
+O arquivo `back/demo/src/main/resources/data.sql` roda a cada inicialização e usa `INSERT IGNORE` com IDs fixos. Ele cria:
+
+- 5 categorias: Placas de Vídeo, Processadores, Memória RAM, SSD e Periféricos.
+- 30 produtos com imagem, preço, preço PIX com 10% de desconto e estoque entre 5 e 50.
+
+Como o script só insere IDs que ainda não existem, reinícios não duplicam dados e não repõem o estoque de produtos já cadastrados.
+
+> **Atenção:** se o volume `mysql_data` foi criado antes desta etapa, a constraint `ck_pedido_status` ainda aceita apenas os status antigos. Recrie o banco com `docker compose down -v && docker compose up -d` ou execute:
+>
+> ```sql
+> ALTER TABLE pedido DROP CHECK ck_pedido_status;
+> ALTER TABLE pedido MODIFY status VARCHAR(20) NOT NULL DEFAULT 'CRIADO';
+> ALTER TABLE pedido ADD CONSTRAINT ck_pedido_status
+>     CHECK (status IN ('CRIADO', 'CONFIRMADO', 'CANCELADO', 'CONCLUIDO'));
+> ```
+
+### Endpoints
+
+| Método | Rota | Acesso |
+|---|---|---|
+| `POST` | `/api/auth/register` | Público |
+| `POST` | `/api/auth/login` | Público |
+| `GET` | `/api/auth/me` | Autenticado |
+| `GET` | `/api/categorias` | Público |
+| `GET` | `/api/produtos` | Público |
+| `GET` | `/api/produtos/{id}` | Público |
+| `POST` | `/api/produtos` | `ADMIN` |
+| `PUT` | `/api/produtos/{id}` | `ADMIN` |
+| `DELETE` | `/api/produtos/{id}` | `ADMIN` |
+| `POST` | `/api/pedidos` | Autenticado |
+| `GET` | `/api/pedidos/meus` | Autenticado |
+| `GET` | `/api/teste/cpu` | Público |
+| `GET` | `/actuator/health` | Público |
+
+O catálogo aceita `categoria` (ID), `busca` (nome), `page` (padrão `0`) e `size` (padrão `12`), sempre ordenado por nome.
+
+Erros de validação, recurso não encontrado, conflito, não autenticado e acesso negado usam o mesmo formato:
+
+```json
+{ "erro": "mensagem" }
+```
+
+Status utilizados: `201` (criação), `204` (exclusão), `400` (validação/regra de negócio/estoque insuficiente), `401` (não autenticado/credenciais inválidas), `403` (sem permissão), `404` (não encontrado) e `409` (e-mail duplicado, conflito de estoque ou registro em uso).
+
+### Exemplos de curl
+
+Os exemplos assumem o backend em `http://localhost:8080`. O `jq` é opcional; sem ele, copie manualmente o campo `token` da resposta do login.
+
+**1. Registrar um cliente**
+
+```bash
+curl -i -X POST http://localhost:8080/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Cliente Teste","email":"cliente@teste.com","senha":"Senha@123"}'
+```
+
+Resposta esperada: `201 Created` com `id`, `nome`, `email` e `papel` (`CLIENTE`). A senha nunca é retornada.
+
+**2. Fazer login e guardar o token**
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"cliente@teste.com","senha":"Senha@123"}' | jq -r .token)
+
+echo "$TOKEN"
+```
+
+A resposta contém `token`, `tipo` (`Bearer`), `nome`, `email`, `papel` e `expiraEm`.
+
+**3. Chamar rota protegida sem token (deve retornar 401)**
+
+```bash
+curl -i http://localhost:8080/api/pedidos/meus
+```
+
+```json
+{"erro":"Não autenticado. Envie um token Bearer válido."}
+```
+
+**4. Chamar rota protegida com token (deve retornar 200)**
+
+```bash
+curl -i http://localhost:8080/api/pedidos/meus \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**5. Tentar criar produto como CLIENTE (deve retornar 403)**
+
+```bash
+curl -i -X POST http://localhost:8080/api/produtos \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Produto Teste","preco":100.00,"estoque":1,"categoriaId":1}'
+```
+
+```json
+{"erro":"Acesso negado. Você não tem permissão para esta operação."}
+```
+
+**6. Fazer login como ADMIN e criar um produto (deve retornar 201)**
+
+```bash
+ADMIN_TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@loja.com","senha":"Admin@12345"}' | jq -r .token)
+
+curl -i -X POST http://localhost:8080/api/produtos \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "nome": "Placa de Vídeo Teste 8GB",
+    "descricao": "Produto criado via API",
+    "marca": "Teste",
+    "preco": 1999.00,
+    "precoPix": 1799.10,
+    "estoque": 10,
+    "imagemUrl": "https://placehold.co/400x400?text=Produto+Teste",
+    "categoriaId": 1
+  }'
+```
+
+**7. Listar produtos com filtro, busca e paginação**
+
+```bash
+curl "http://localhost:8080/api/produtos?categoria=1&busca=rtx&page=0&size=12"
+```
+
+**8. Finalizar um pedido como cliente**
+
+```bash
+curl -i -X POST http://localhost:8080/api/pedidos \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"itens":[{"produtoId":1,"quantidade":2},{"produtoId":13,"quantidade":1}]}'
+```
+
+O pedido é gravado com status `CRIADO`, o preço unitário usa o `precoPix` do produto, o total é calculado no servidor e o estoque é baixado na mesma transação. Se o estoque for insuficiente, a resposta é `400` com a quantidade disponível e a solicitada.
+
+**9. Consultar os próprios pedidos**
+
+```bash
+curl "http://localhost:8080/api/pedidos/meus" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+**10. Consultar categorias e a saúde da aplicação**
+
+```bash
+curl http://localhost:8080/api/categorias
+curl http://localhost:8080/actuator/health
+```

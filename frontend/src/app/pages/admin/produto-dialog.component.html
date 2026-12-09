@@ -1,0 +1,83 @@
+<h2 mat-dialog-title>{{ editando ? 'Editar produto' : 'Novo produto' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="formulario" (ngSubmit)="salvar()">
+    <mat-form-field appearance="outline" class="campo-cheio">
+      <mat-label>Nome</mat-label>
+      <input matInput type="text" formControlName="nome">
+      @if (form.controls.nome.touched && form.controls.nome.hasError('required')) {
+        <mat-error>Informe o nome do produto.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="campo-cheio">
+      <mat-label>Descrição</mat-label>
+      <textarea matInput rows="3" formControlName="descricao"></textarea>
+    </mat-form-field>
+
+    <div class="linha">
+      <mat-form-field appearance="outline">
+        <mat-label>Marca</mat-label>
+        <input matInput type="text" formControlName="marca">
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Categoria</mat-label>
+        <mat-select formControlName="categoriaId">
+          @for (categoria of data.categorias; track categoria.id) {
+            <mat-option [value]="categoria.id">{{ categoria.nome }}</mat-option>
+          }
+        </mat-select>
+        @if (form.controls.categoriaId.touched && form.controls.categoriaId.hasError('required')) {
+          <mat-error>Selecione a categoria.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="linha">
+      <mat-form-field appearance="outline">
+        <mat-label>Preço (R$)</mat-label>
+        <input matInput type="number" step="0.01" min="0.01" formControlName="preco">
+        @if (form.controls.preco.touched && form.controls.preco.hasError('required')) {
+          <mat-error>Informe o preço.</mat-error>
+        } @else if (form.controls.preco.touched && form.controls.preco.hasError('min')) {
+          <mat-error>O preço deve ser maior que zero.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Preço PIX (R$)</mat-label>
+        <input matInput type="number" step="0.01" min="0.01" formControlName="precoPix">
+        @if (form.controls.precoPix.touched && form.controls.precoPix.hasError('required')) {
+          <mat-error>Informe o preço PIX.</mat-error>
+        } @else if (form.controls.precoPix.touched && form.controls.precoPix.hasError('min')) {
+          <mat-error>O preço PIX deve ser maior que zero.</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="linha">
+      <mat-form-field appearance="outline">
+        <mat-label>Estoque</mat-label>
+        <input matInput type="number" step="1" min="0" formControlName="estoque">
+        @if (form.controls.estoque.touched && form.controls.estoque.hasError('required')) {
+          <mat-error>Informe o estoque.</mat-error>
+        } @else if (form.controls.estoque.touched && form.controls.estoque.hasError('min')) {
+          <mat-error>O estoque não pode ser negativo.</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>URL da imagem</mat-label>
+        <input matInput type="url" formControlName="imagemUrl" placeholder="https://...">
+      </mat-form-field>
+    </div>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button [mat-dialog-close]="false" [disabled]="salvando()">Cancelar</button>
+  <button mat-flat-button color="primary" [disabled]="salvando()" (click)="salvar()">
+    {{ salvando() ? 'Salvando...' : 'Salvar' }}
+  </button>
+</mat-dialog-actions>

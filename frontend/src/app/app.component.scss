@@ -1,0 +1,105 @@
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  height: auto;
+  min-height: 64px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--mat-sys-primary);
+  white-space: nowrap;
+}
+
+.busca {
+  order: 2;
+  flex: 1 1 280px;
+  display: flex;
+  justify-content: center;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.campo-busca {
+  width: 100%;
+}
+
+.acoes {
+  order: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.botao-carrinho {
+  margin-left: 4px;
+}
+
+.nome-usuario {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categorias {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px 16px;
+  background: var(--mat-sys-surface-container);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  white-space: nowrap;
+}
+
+.categorias a {
+  flex-shrink: 0;
+}
+
+.categoria-ativa {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+
+.conteudo {
+  min-height: calc(100vh - 116px);
+}
+
+@media (max-width: 800px) {
+  .busca {
+    order: 3;
+    flex-basis: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
+  .acoes {
+    order: 2;
+  }
+
+  .nome-usuario {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .toolbar {
+    padding: 8px 12px;
+  }
+
+  .logo span {
+    display: none;
+  }
+}

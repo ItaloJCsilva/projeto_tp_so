@@ -1,0 +1,81 @@
+# ==========================================================
+# projeto_tp_so - arquivos que nao devem ir para o Git
+# ==========================================================
+
+# ---------- Segredos / variaveis de ambiente ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+
+# ---------- Java / Maven / Spring Boot ----------
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+!**/src/main/**/build/
+!**/src/test/**/build/
+HELP.md
+
+# ---------- Configuracoes locais do Spring ----------
+application-local.properties
+application-secret.properties
+
+# ---------- IDEs / editores ----------
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.history/
+.settings/
+.project
+.classpath
+.factorypath
+.apt_generated
+.springBeans
+.sts4-cache
+nbproject/private/
+nbbuild/
+nbdist/
+.nb-gradle/
+dist/
+
+# ---------- Logs e arquivos temporarios ----------
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+
+# ---------- Sistema operacional ----------
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ---------- Docker / banco local ----------
+docker-compose.override.yml
+mysql_data/
+database/data/
+database/backups/
+
+# ---------- Ferramentas locais (GitHub Copilot modernization) ----------
+.github/modernize/

@@ -1,1 +1,286 @@
 # projeto_tp_so
+
+E-commerce de eletrônicos e hardware. O banco de dados é um MySQL 8 executado via Docker Compose e o backend é uma API Spring Boot com Java 21.
+
+## Estrutura atual
+
+```text
+projeto_tp_so/
+├── back/demo/                  # Backend Spring Boot 4.2.0
+├── database/scripts/init.sql   # Schema inicial do banco
+├── docker-compose.yml          # MySQL 8
+├── .env.example                # Modelo das variáveis de ambiente
+├── .gitignore
+└── README.md
+```
+
+## Pré-requisitos
+
+- Docker Desktop em execução
+- Java 21
+- MySQL Workbench (opcional, para visualizar o banco)
+
+## 1. Configurar as variáveis de ambiente
+
+Crie o arquivo `.env` a partir do modelo:
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Git Bash/Linux:
+
+```bash
+cp .env.example .env
+```
+
+Edite o `.env` e troque as senhas:
+
+```properties
+MYSQL_ROOT_PASSWORD=uma_senha_forte_para_root
+MYSQL_USER=loja
+MYSQL_PASSWORD=uma_senha_forte_para_a_aplicacao
+MYSQL_PORT=3306
+```
+
+O arquivo `.env` está no `.gitignore` e não deve ser commitado. Nenhuma senha fica no código-fonte.
+
+> Se a porta `3306` já estiver ocupada na sua máquina, use `MYSQL_PORT=3307`. O backend e o Workbench devem usar a mesma porta.
+
+## 2. Subir o banco de dados
+
+```bash
+docker compose up -d
+```
+
+Verificar o status:
+
+```bash
+docker compose ps
+```
+
+Acompanhar a inicialização:
+
+```bash
+docker compose logs -f mysql
+```
+
+Aguarde a mensagem `ready for connections` e o status `healthy`. O `Ctrl+C` encerra apenas o acompanhamento dos logs, não o container.
+
+O script `database/scripts/init.sql` é executado automaticamente na primeira inicialização, quando o volume está vazio. Ele cria o banco `lojadb` e as tabelas.
+
+## 3. Verificar as tabelas
+
+```bash
+docker exec -it mysql-db mysql -uroot -p -e "USE lojadb; SHOW TABLES;"
+```
+
+Informe a senha de `MYSQL_ROOT_PASSWORD` quando solicitado. O resultado esperado é:
+
+```text
++---------------------+
+| Tables_in_lojadb    |
++---------------------+
+| categoria           |
+| item_pedido         |
+| pedido              |
+| produto             |
+| usuario             |
++---------------------+
+```
+
+## 4. Conectar com o MySQL Workbench
+
+1. Abra o MySQL Workbench.
+2. Clique no botão `+` ao lado de **MySQL Connections**.
+3. Preencha:
+
+| Campo | Valor |
+|---|---|
+| Connection Name | Loja Local |
+| Connection Method | Standard (TCP/IP) |
+| Hostname | `127.0.0.1` |
+| Port | `3306` (ou o valor de `MYSQL_PORT`) |
+| Username | `loja` |
+| Password | valor de `MYSQL_PASSWORD` do `.env` |
+| Default Schema | `lojadb` |
+
+4. Clique em **Test Connection** e depois em **OK**.
+5. Se aparecer erro de SSL, configure **SSL Mode** como `Disabled` ou `If Available`, pois é um banco local.
+
+Também é possível conectar como administrador:
+
+| Campo | Valor |
+|---|---|
+| Username | `root` |
+| Password | valor de `MYSQL_ROOT_PASSWORD` |
+
+O usuário `loja` é o usuário da aplicação e tem privilégios apenas no banco `lojadb`. O usuário `root` serve para administração.
+
+## 5. Rodar o backend
+
+O backend lê as variáveis `MYSQL_USER`, `MYSQL_PASSWORD` e `MYSQL_PORT` (ou `DB_USER`, `DB_PASS` e `DB_URL`). A forma mais simples é carregar o `.env` no terminal antes de iniciar.
+
+Git Bash:
+
+```bash
+set -a
+source .env
+set +a
+```
+
+PowerShell:
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^\s*([^#][^=]+)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1].Trim(), $matches[2].Trim(), "Process")
+    }
+}
+```
+
+Depois:
+
+PowerShell/CMD:
+
+```powershell
+cd back/demo
+.\mvnw.cmd spring-boot:run
+```
+
+Git Bash/Linux:
+
+```bash
+cd back/demo
+./mvnw spring-boot:run
+```
+
+Também é possível executar a classe `DemoApplication` pela IDE, desde que as variáveis de ambiente estejam configuradas na execução.
+
+### Variáveis aceitas pelo backend
+
+| Variável | Obrigatória | Padrão | Descrição |
+|---|---|---|---|
+| `MYSQL_PORT` | Não | `3306` | Porta do MySQL usada na URL padrão |
+| `MYSQL_USER` | Não | `loja` | Usuário do banco |
+| `MYSQL_PASSWORD` | Sim* | — | Senha do banco |
+| `DB_URL` | Não | `jdbc:mysql://localhost:3306/lojadb?...` | URL JDBC completa; sobrescreve `MYSQL_PORT` |
+| `DB_USER` | Não | `loja` | Sobrescreve `MYSQL_USER` |
+| `DB_PASS` | Sim* | — | Sobrescreve `MYSQL_PASSWORD` |
+
+\* É necessário informar `MYSQL_PASSWORD` ou `DB_PASS`.
+
+### Logs esperados
+
+```text
+HikariPool-1 - Starting...
+HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@...
+HikariPool-1 - Start completed.
+Tomcat started on port 8080 (http) with context path '/'
+Started DemoApplication in ... seconds
+```
+
+O Hibernate está configurado com `ddl-auto=validate`: ele **não cria** as tabelas, apenas valida se o schema do `init.sql` está compatível com as entidades. Se aparecer `Schema-validation: missing table` ou `wrong column type`, o banco não foi inicializado corretamente.
+
+## 6. Parar e resetar o banco
+
+Parar os containers sem apagar os dados:
+
+```bash
+docker compose stop
+```
+
+Remover os containers mantendo o volume com os dados:
+
+```bash
+docker compose down
+```
+
+Remover os containers **e apagar todos os dados**:
+
+```bash
+docker compose down -v
+```
+
+Para recriar o banco do zero:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+O `init.sql` só roda novamente quando o volume é removido.
+
+## 7. Estrutura do banco
+
+| Tabela | Função |
+|---|---|
+| `categoria` | Categorias dos produtos |
+| `usuario` | Clientes e administradores |
+| `produto` | Produtos, preços e estoque |
+| `pedido` | Pedidos dos clientes |
+| `item_pedido` | Itens de cada pedido |
+
+Relacionamentos principais:
+
+- `produto.categoria_id` → `categoria.id`
+- `pedido.usuario_id` → `usuario.id`
+- `item_pedido.pedido_id` → `pedido.id` (exclusão em cascata)
+- `item_pedido.produto_id` → `produto.id`
+
+Restrições relevantes:
+
+- `usuario.email` é `UNIQUE`.
+- `senha_hash`, `nome`, `preco`, `estoque`, `quantidade` e chaves estrangeiras são `NOT NULL`.
+- `papel` aceita `ADMIN` ou `CLIENTE`.
+- `status` aceita `PENDENTE`, `CONFIRMADO`, `CANCELADO` ou `CONCLUIDO`.
+- `quantidade` deve ser maior que zero.
+
+## 8. Solução de problemas
+
+### Erro de porta 3306 em uso
+
+Se o `docker compose up` falhar com `port is already allocated`, existe outro MySQL usando a porta. Verifique:
+
+```powershell
+netstat -ano | findstr :3306
+```
+
+Opções:
+
+1. Parar o serviço MySQL local em `services.msc`.
+2. Ou alterar `MYSQL_PORT=3307` no `.env` e usar a porta 3307 no Workbench e no backend.
+
+### Erro `Unknown database` ou URL inesperada
+
+Variáveis `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` têm precedência sobre as configurações do projeto. Se estiverem definidas no ambiente, remova-as:
+
+Git Bash:
+
+```bash
+unset SPRING_DATASOURCE_URL SPRING_DATASOURCE_USERNAME SPRING_DATASOURCE_PASSWORD
+```
+
+PowerShell:
+
+```powershell
+Remove-Item Env:SPRING_DATASOURCE_URL -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_DATASOURCE_USERNAME -ErrorAction SilentlyContinue
+Remove-Item Env:SPRING_DATASOURCE_PASSWORD -ErrorAction SilentlyContinue
+```
+
+### O `init.sql` não foi executado
+
+Ele só roda quando o volume `mysql_data` está vazio. Execute:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+### Erro de acesso negado
+
+Confira se `MYSQL_PASSWORD` no `.env` é igual à senha usada pela aplicação e se o usuário `loja` foi criado. O usuário é criado pelo container na primeira inicialização.

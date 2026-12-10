@@ -1,0 +1,70 @@
+.pedidos {
+  padding-top: 24px;
+  padding-bottom: 40px;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.carregando {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+
+.vazio {
+  text-align: center;
+}
+
+.vazio mat-icon {
+  width: 48px;
+  height: 48px;
+  font-size: 48px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vazio p {
+  margin: 8px 0 16px;
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.itens {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 16px;
+}
+
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+  padding-top: 12px;
+}
+
+.total span {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.total strong {
+  color: var(--cor-pix);
+  font-size: 20px;
+}

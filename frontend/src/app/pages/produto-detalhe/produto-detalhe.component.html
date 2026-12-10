@@ -1,0 +1,78 @@
+<section class="container detalhe">
+  @if (carregando()) {
+    <div class="carregando">
+      <mat-spinner diameter="40" />
+    </div>
+  } @else if (produto(); as produto) {
+    <a mat-button routerLink="/" class="voltar">
+      <mat-icon>arrow_back</mat-icon>
+      Voltar ao catálogo
+    </a>
+
+    <div class="produto">
+      <div class="imagem">
+        <img
+          [src]="produto.imagemUrl || imagemPadrao"
+          [alt]="produto.nome"
+          (error)="usarImagemPadrao($event)"
+        >
+      </div>
+
+      <div class="info">
+        <p class="categoria">{{ produto.categoriaNome }}</p>
+        <h1>{{ produto.nome }}</h1>
+        <p class="marca">Marca: {{ produto.marca || 'Não informada' }}</p>
+        <p class="descricao">{{ produto.descricao || 'Sem descrição.' }}</p>
+
+        <div class="precos">
+          <p class="preco-pix">
+            {{ precoPix(produto) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+            à vista no PIX
+          </p>
+          <p class="preco-parcelado">
+            ou 12x de
+            {{ (produto.preco / 12) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+          </p>
+        </div>
+
+        <p class="estoque" [class.sem-estoque]="produto.estoque === 0">
+          {{ produto.estoque > 0 ? 'Estoque: ' + produto.estoque + ' unidades' : 'Sem estoque' }}
+        </p>
+
+        <div class="compra">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="quantidade">
+            <mat-label>Qtd.</mat-label>
+            <mat-select
+              [value]="quantidade()"
+              [disabled]="produto.estoque === 0"
+              (selectionChange)="quantidade.set($event.value)"
+            >
+              @for (quantidade of quantidades(); track quantidade) {
+                <mat-option [value]="quantidade">{{ quantidade }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <button
+            mat-flat-button
+            color="primary"
+            class="adicionar"
+            [disabled]="produto.estoque === 0"
+            (click)="adicionar(produto)"
+          >
+            <mat-icon>add_shopping_cart</mat-icon>
+            {{ produto.estoque === 0 ? 'Sem estoque' : 'Adicionar ao carrinho' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <mat-card appearance="outlined" class="nao-encontrado">
+      <mat-card-content>
+        <mat-icon>production_quantity_limits</mat-icon>
+        <p>Produto não encontrado.</p>
+        <a mat-flat-button color="primary" routerLink="/">Voltar ao catálogo</a>
+      </mat-card-content>
+    </mat-card>
+  }
+</section>

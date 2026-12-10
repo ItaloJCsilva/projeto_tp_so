@@ -1,0 +1,72 @@
+<section class="container catalogo">
+  <div class="cabecalho">
+    <h1>{{ titulo() }}</h1>
+    <span class="total">{{ total() }} produto(s)</span>
+  </div>
+
+  @if (carregando()) {
+    <div class="carregando">
+      <mat-spinner diameter="40" />
+    </div>
+  } @else if (produtos().length === 0) {
+    <mat-card appearance="outlined" class="vazio">
+      <mat-card-content>
+        <mat-icon>search_off</mat-icon>
+        <p>Nenhum produto encontrado.</p>
+        <p class="dica">Tente outra busca ou selecione outra categoria.</p>
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <div class="grid-produtos">
+      @for (produto of produtos(); track produto.id) {
+        <mat-card appearance="outlined" class="produto-card">
+          <a [routerLink]="['/produto', produto.id]" class="imagem-link">
+            <img
+              [src]="produto.imagemUrl || imagemPadrao"
+              [alt]="produto.nome"
+              loading="lazy"
+              (error)="usarImagemPadrao($event)"
+            >
+          </a>
+
+          <mat-card-content>
+            <a [routerLink]="['/produto', produto.id]" class="nome-produto">
+              {{ produto.nome }}
+            </a>
+
+            <p class="preco-pix">
+              {{ precoPix(produto) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+              à vista no PIX
+            </p>
+
+            <p class="preco-parcelado">
+              12x de
+              {{ (produto.preco / 12) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+            </p>
+          </mat-card-content>
+
+          <mat-card-actions>
+            <button
+              mat-flat-button
+              color="primary"
+              class="botao-comprar"
+              [disabled]="produto.estoque === 0"
+              (click)="adicionar(produto)"
+            >
+              {{ produto.estoque === 0 ? 'Sem estoque' : 'Comprar' }}
+            </button>
+          </mat-card-actions>
+        </mat-card>
+      }
+    </div>
+
+    <mat-paginator
+      [length]="total()"
+      [pageSize]="pageSize"
+      [pageIndex]="pageIndex()"
+      [hidePageSize]="true"
+      [showFirstLastButtons]="true"
+      (page)="paginar($event)"
+    />
+  }
+</section>

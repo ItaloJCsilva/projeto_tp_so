@@ -72,14 +72,14 @@ CREATE TABLE IF NOT EXISTS pedido (
     usuario_id BIGINT        NOT NULL,
     data       DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     total      DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    status     VARCHAR(20)   NOT NULL DEFAULT 'PENDENTE',
+    status     VARCHAR(20)   NOT NULL DEFAULT 'CRIADO',
     PRIMARY KEY (id),
     CONSTRAINT fk_pedido_usuario
         FOREIGN KEY (usuario_id) REFERENCES usuario (id)
         ON UPDATE RESTRICT
         ON DELETE RESTRICT,
     CONSTRAINT ck_pedido_status
-        CHECK (status IN ('PENDENTE', 'CONFIRMADO', 'CANCELADO', 'CONCLUIDO')),
+        CHECK (status IN ('CRIADO', 'CONFIRMADO', 'CANCELADO', 'CONCLUIDO')),
     CONSTRAINT ck_pedido_total CHECK (total >= 0)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4

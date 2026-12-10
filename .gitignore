@@ -79,3 +79,6 @@ database/backups/
 
 # ---------- Ferramentas locais (GitHub Copilot modernization) ----------
 .github/modernize/
+
+# ---------- Configuração local do backend ----------
+/back/demo/src/main/resources/application.properties

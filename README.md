@@ -1,14 +1,21 @@
 # projeto_tp_so
 
-E-commerce de eletrônicos e hardware. O banco de dados é um MySQL 8 executado via Docker Compose e o backend é uma API Spring Boot com Java 21.
+E-commerce de eletrônicos e hardware. O projeto completo (MySQL 8 + backend Spring Boot com Java 21 + frontend Angular) pode ser executado via Docker Compose. Para isso, consulte o [DOCKER_README.md](DOCKER_README.md).
+
+As instruções abaixo cobrem o desenvolvimento local (banco via Docker e backend via Maven).
 
 ## Estrutura atual
 
 ```text
 projeto_tp_so/
 ├── back/demo/                  # Backend Spring Boot 3.5.16 (Spring Security 6)
+├── frontend/                   # Frontend Angular 20
 ├── database/scripts/init.sql   # Schema inicial do banco
-├── docker-compose.yml          # MySQL 8
+├── k8s/                        # Manifestos Kubernetes (inclui o HPA)
+├── loadtest/                   # Script k6 e roteiro de resiliência
+├── docker-compose.yml          # MySQL + backend + frontend
+├── DOCKER_README.md            # Guia de execução completa via Docker
+├── KUBERNETES_DEPLOY.md        # Deploy no Minikube
 ├── .env.example                # Modelo das variáveis de ambiente
 ├── .gitignore
 └── README.md
@@ -50,10 +57,14 @@ O arquivo `.env` está no `.gitignore` e não deve ser commitado. Nenhuma senha 
 
 > Se a porta `3306` já estiver ocupada na sua máquina, use `MYSQL_PORT=3307`. O backend e o Workbench devem usar a mesma porta.
 
-## 2. Subir o banco de dados
+## 2. Subir apenas o banco (desenvolvimento local)
+
+Para subir o projeto completo (MySQL + backend + frontend), use o [DOCKER_README.md](DOCKER_README.md).
+
+Para o desenvolvimento local do backend, suba somente o MySQL:
 
 ```bash
-docker compose up -d
+docker compose up -d mysql
 ```
 
 Verificar o status:
@@ -75,7 +86,7 @@ O script `database/scripts/init.sql` é executado automaticamente na primeira in
 ## 3. Verificar as tabelas
 
 ```bash
-docker exec -it mysql-db mysql -uroot -p -e "USE lojadb; SHOW TABLES;"
+docker compose exec mysql mysql -uroot -p -e "USE lojadb; SHOW TABLES;"
 ```
 
 Informe a senha de `MYSQL_ROOT_PASSWORD` quando solicitado. O resultado esperado é:
@@ -111,14 +122,13 @@ Informe a senha de `MYSQL_ROOT_PASSWORD` quando solicitado. O resultado esperado
 4. Clique em **Test Connection** e depois em **OK**.
 5. Se aparecer erro de SSL, configure **SSL Mode** como `Disabled` ou `If Available`, pois é um banco local.
 
-Também é possível conectar como administrador:
+Para administração como root, entre no container do MySQL:
 
-| Campo | Valor |
-|---|---|
-| Username | `root` |
-| Password | valor de `MYSQL_ROOT_PASSWORD` |
+```bash
+docker compose exec mysql mysql -uroot -p
+```
 
-O usuário `loja` é o usuário da aplicação e tem privilégios apenas no banco `lojadb`. O usuário `root` serve para administração.
+O usuário `loja` é o usuário da aplicação e tem privilégios apenas no banco `lojadb`.
 
 ## 5. Rodar o backend
 
@@ -187,10 +197,10 @@ O Hibernate está configurado com `ddl-auto=validate`: ele **não cria** as tabe
 
 ## 6. Parar e resetar o banco
 
-Parar os containers sem apagar os dados:
+Parar o MySQL sem apagar os dados:
 
 ```bash
-docker compose stop
+docker compose stop mysql
 ```
 
 Remover os containers mantendo o volume com os dados:
@@ -209,7 +219,7 @@ Para recriar o banco do zero:
 
 ```bash
 docker compose down -v
-docker compose up -d
+docker compose up -d mysql
 ```
 
 O `init.sql` só roda novamente quando o volume é removido.
@@ -243,7 +253,7 @@ Restrições relevantes:
 
 ### Erro de porta 3306 em uso
 
-Se o `docker compose up` falhar com `port is already allocated`, existe outro MySQL usando a porta. Verifique:
+Se o `docker compose up -d mysql` falhar com `port is already allocated`, existe outro MySQL usando a porta. Verifique:
 
 ```powershell
 netstat -ano | findstr :3306
@@ -278,7 +288,7 @@ Ele só roda quando o volume `mysql_data` está vazio. Execute:
 
 ```bash
 docker compose down -v
-docker compose up -d
+docker compose up -d mysql
 ```
 
 ### Erro de acesso negado
@@ -318,7 +328,7 @@ O arquivo `back/demo/src/main/resources/data.sql` roda a cada inicialização e 
 
 Como o script só insere IDs que ainda não existem, reinícios não duplicam dados e não repõem o estoque de produtos já cadastrados.
 
-> **Atenção:** se o volume `mysql_data` foi criado antes desta etapa, a constraint `ck_pedido_status` ainda aceita apenas os status antigos. Recrie o banco com `docker compose down -v && docker compose up -d` ou execute:
+> **Atenção:** se o volume `mysql_data` foi criado antes desta etapa, a constraint `ck_pedido_status` ainda aceita apenas os status antigos. Recrie o banco com `docker compose down -v && docker compose up -d mysql` ou execute:
 >
 > ```sql
 > ALTER TABLE pedido DROP CHECK ck_pedido_status;
@@ -462,4 +472,20 @@ curl "http://localhost:8080/api/pedidos/meus" \
 ```bash
 curl http://localhost:8080/api/categorias
 curl http://localhost:8080/actuator/health
+```
+
+## 10. Teste de carga e resiliência
+
+O teste de carga usa k6 e o HPA do backend. O roteiro completo (instalação do k6, execução no Minikube e os quatro experimentos de resiliência) está em [loadtest/README.md](loadtest/README.md).
+
+Resumo:
+
+- `k8s/05-hpa.yaml`: HPA do backend (2 a 6 réplicas, alvo de 50% de CPU).
+- `loadtest/teste.js`: 30 s até 50 VUs, 1 min até 200 VUs e 30 s até 0.
+- Thresholds: `http_req_failed < 5%` e `p(95) < 2000 ms`.
+
+```bash
+# Com o Minikube e a aplicação no ar:
+kubectl apply -f k8s/05-hpa.yaml
+BASE_URL=$(minikube service frontend --url) k6 run loadtest/teste.js
 ```

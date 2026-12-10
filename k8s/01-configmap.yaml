@@ -1,0 +1,22 @@
+# ============================================================
+# Configuracoes nao sensiveis compartilhadas pelos pods.
+# Segredos ficam no 00-secret.yaml.
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: loja-config
+  labels:
+    app.kubernetes.io/part-of: loja
+data:
+  # "mysql" e o nome do Service do MySQL dentro do cluster.
+  # createDatabaseIfNotExist garante o banco mesmo sem init script.
+  DB_URL: "jdbc:mysql://mysql:3306/lojadb?createDatabaseIfNotExist=true"
+
+  # Usuario da aplicacao criado pelo proprio MySQL na primeira inicializacao.
+  DB_USER: "loja"
+
+  MYSQL_DATABASE: "lojadb"
+
+  # O backend tambem recebe ADMIN_EMAIL daqui; a senha vem do Secret.
+  ADMIN_EMAIL: "admin@loja.com"

@@ -1,7 +1,15 @@
+# ============================================================
+# Projeto completo: MySQL -> backend -> frontend
+#
+# Ordem garantida:
+#   1. mysql sobe e fica "healthy" (mysqladmin ping)
+#   2. backend so espera o mysql ficar healthy para iniciar
+#   3. frontend so espera o backend ficar healthy para iniciar
+# ============================================================
+
 services:
   mysql:
-    image: mysql:8.0
-    container_name: mysql-db
+    image: mysql:8
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no arquivo .env}"
@@ -9,12 +17,13 @@ services:
       MYSQL_USER: "${MYSQL_USER:-loja}"
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}"
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      # Exposto apenas para o host local (Workbench/administracao).
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/scripts:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysql -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" -e 'SELECT 1' >/dev/null 2>&1"]
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -22,6 +31,54 @@ services:
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
+
+  backend:
+    build:
+      context: ./back/demo
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      DB_URL: "jdbc:mysql://mysql:3306/lojadb?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8"
+      DB_USER: "${MYSQL_USER:-loja}"
+      DB_PASS: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}"
+      JWT_SECRET: "${JWT_SECRET:?Defina JWT_SECRET no arquivo .env (minimo de 32 bytes)}"
+      JWT_EXPIRATION_MINUTES: "${JWT_EXPIRATION_MINUTES:-120}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@loja.com}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Defina ADMIN_PASSWORD no arquivo .env}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:-http://localhost:8081}"
+      JPA_SHOW_SQL: "${JPA_SHOW_SQL:-false}"
+    healthcheck:
+      # O JRE Alpine inclui o wget do BusyBox.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    # A API fica acessivel somente pela rede interna, via proxy do Nginx.
+    # Para publicar no host durante o desenvolvimento, descomente:
+    # ports:
+    #   - "127.0.0.1:8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8081}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   mysql_data:

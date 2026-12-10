@@ -1,0 +1,24 @@
+# Artefatos de build
+target/
+
+# Configuracao local (nao versionada).
+# O container usa application-docker.properties + variaveis de ambiente,
+# evitando embutir segredos locais na imagem.
+src/main/resources/application.properties
+
+# Git, IDE e arquivos locais
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
+*.log
+.env
+.env.*
+Dockerfile
+.dockerignore
+mvnw
+mvnw.cmd
+.mvn/
+HELP.md
+README.md

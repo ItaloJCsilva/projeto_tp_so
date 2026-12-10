@@ -1,0 +1,49 @@
+# ============================================================
+# HorizontalPodAutoscaler do backend
+#
+# Pre-requisito: metrics-server habilitado no Minikube
+#   minikube addons enable metrics-server
+#
+# O HPA calcula a utilizacao sobre o CPU *request* do container
+# (200m definido em 03-backend.yaml). Portanto, 50% de 200m
+# equivale a 100m de CPU media por pod.
+# ============================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend-hpa
+  labels:
+    app: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    # Sobe rapido para absorver o pico do teste de carga.
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 30
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+      selectPolicy: Max
+    # Desce com calma para evitar oscilacao (flapping).
+    scaleDown:
+      stabilizationWindowSeconds: 60
+      policies:
+        - type: Percent
+          value: 50
+          periodSeconds: 60

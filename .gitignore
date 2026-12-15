@@ -128,3 +128,6 @@ database/dumps/
 
 # ---------- Configuração local do backend ----------
 /back/demo/src/main/resources/application.properties
+
+Projeto-Kubernetes-texto.pdf
+GUIA_APRESENTACAO.md

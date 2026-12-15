@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Redragon Mousepad Gamer XXL">
+
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1013"/>
+      <stop offset="0.55" stop-color="#17191e"/>
+      <stop offset="1" stop-color="#101114"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.5" cy="0.44" r="0.55">
+      <stop offset="0" stop-color="#ff4b4b" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#ff4b4b" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#ff4b4b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef1f5"/>
+      <stop offset="0.35" stop-color="#b9c0ca"/>
+      <stop offset="0.6" stop-color="#8d95a1"/>
+      <stop offset="1" stop-color="#c7cdd6"/>
+    </linearGradient>
+    <linearGradient id="placa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f343d"/>
+      <stop offset="0.5" stop-color="#22252c"/>
+      <stop offset="1" stop-color="#171a20"/>
+    </linearGradient>
+    <linearGradient id="rgb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ff4b4b" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#ff4b4b"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="tela" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151922"/>
+      <stop offset="1" stop-color="#0b0d11"/>
+    </linearGradient>
+    <radialGradient id="lente" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#6bd5ff"/>
+      <stop offset="0.35" stop-color="#1b6f98"/>
+      <stop offset="0.72" stop-color="#0a2230"/>
+      <stop offset="1" stop-color="#05090c"/>
+    </radialGradient>
+    <pattern id="grade" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0V26" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="sombra" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#fundo)"/>
+  <rect width="400" height="400" fill="url(#grade)"/>
+  <circle cx="200" cy="168" r="170" fill="url(#brilho)"/>
+  <path d="M0 304 H400" stroke="#ffffff" stroke-opacity="0.06"/>
+  <path d="M0 306 H400" stroke="#ff4b4b" stroke-opacity="0.22" stroke-width="1"/>
+  <g opacity="0.5" stroke="#ff4b4b" stroke-width="1.5" fill="none">
+    <path d="M22 24 h34 M22 24 v34"/>
+    <path d="M378 24 h-34 M378 24 v34"/>
+  </g>
+  
+  <g transform="translate(200 166)" filter="url(#sombra)">
+    <ellipse cx="0" cy="88" rx="150" ry="14" fill="#000000" opacity="0.42"/>
+    <path d="M-148 -52 H118 L148 52 H-118Z" fill="#1a1d23" stroke="#3d434e" stroke-width="2"/>
+    <path d="M-134 -40 H110 L132 40 H-106Z" fill="#20242b" stroke="#ff4b4b" stroke-width="3" stroke-dasharray="7 6" opacity="0.85"/>
+    <path d="M-124 -28 H102 L120 28 H-98Z" fill="none" stroke="#ffffff" stroke-opacity="0.06" stroke-width="1.5"/>
+    <g transform="rotate(-8)">
+      <path d="M-54 4 L-22 -18 L10 4 L-22 26Z" fill="#ff4b4b" opacity="0.18"/>
+      <path d="M-32 2 L-22 -5 L-12 2 L-22 9Z" fill="#ff4b4b" opacity="0.9"/>
+      <text x="0" y="48" text-anchor="middle" fill="#ff4b4b" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" letter-spacing="5">XXL</text>
+    </g>
+    <path d="M-148 -52 H118" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2"/>
+  </g>
+  <text x="30" y="330" fill="#7f8590" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.4">PERIFÉRICO</text>
+  <text x="30" y="362" fill="#ff4b4b" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="0.8">Redragon</text>
+  <text x="30" y="386" fill="#eef0f3" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500">Mousepad Gamer XXL</text>
+  <rect x="30" y="372" width="46" height="3" rx="1.5" fill="#ff4b4b" opacity="0.85"/>
+</svg>

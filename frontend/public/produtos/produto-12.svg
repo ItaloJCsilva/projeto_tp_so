@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Intel Core i7-13700K">
+
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1013"/>
+      <stop offset="0.55" stop-color="#17191e"/>
+      <stop offset="1" stop-color="#101114"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.5" cy="0.44" r="0.55">
+      <stop offset="0" stop-color="#4da3ff" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#4da3ff" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#4da3ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef1f5"/>
+      <stop offset="0.35" stop-color="#b9c0ca"/>
+      <stop offset="0.6" stop-color="#8d95a1"/>
+      <stop offset="1" stop-color="#c7cdd6"/>
+    </linearGradient>
+    <linearGradient id="placa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f343d"/>
+      <stop offset="0.5" stop-color="#22252c"/>
+      <stop offset="1" stop-color="#171a20"/>
+    </linearGradient>
+    <linearGradient id="rgb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4da3ff" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#4da3ff"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="tela" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151922"/>
+      <stop offset="1" stop-color="#0b0d11"/>
+    </linearGradient>
+    <radialGradient id="lente" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#6bd5ff"/>
+      <stop offset="0.35" stop-color="#1b6f98"/>
+      <stop offset="0.72" stop-color="#0a2230"/>
+      <stop offset="1" stop-color="#05090c"/>
+    </radialGradient>
+    <pattern id="grade" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0V26" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="sombra" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#fundo)"/>
+  <rect width="400" height="400" fill="url(#grade)"/>
+  <circle cx="200" cy="168" r="170" fill="url(#brilho)"/>
+  <path d="M0 304 H400" stroke="#ffffff" stroke-opacity="0.06"/>
+  <path d="M0 306 H400" stroke="#4da3ff" stroke-opacity="0.22" stroke-width="1"/>
+  <g opacity="0.5" stroke="#4da3ff" stroke-width="1.5" fill="none">
+    <path d="M22 24 h34 M22 24 v34"/>
+    <path d="M378 24 h-34 M378 24 v34"/>
+  </g>
+  
+  <g transform="translate(200 158)" filter="url(#sombra)">
+    <ellipse cx="0" cy="98" rx="108" ry="14" fill="#000000" opacity="0.45"/>
+    <rect x="-92" y="-92" width="184" height="184" rx="16" fill="#141c17" stroke="#35513c" stroke-width="2"/>
+    <g stroke="#3e6649" stroke-width="1.4" opacity="0.65">
+      <path d="M-78 -92 V-79"/><path d="M-61 -92 V-79"/><path d="M-44 -92 V-79"/><path d="M-27 -92 V-79"/><path d="M-10 -92 V-79"/><path d="M7 -92 V-79"/><path d="M24 -92 V-79"/><path d="M41 -92 V-79"/><path d="M58 -92 V-79"/><path d="M75 -92 V-79"/>
+      <path d="M-78 92 V79"/><path d="M-61 92 V79"/><path d="M-44 92 V79"/><path d="M-27 92 V79"/><path d="M-10 92 V79"/><path d="M7 92 V79"/><path d="M24 92 V79"/><path d="M41 92 V79"/><path d="M58 92 V79"/><path d="M75 92 V79"/>
+      <path d="M-92 -78 H-79"/><path d="M-92 -61 H-79"/><path d="M-92 -44 H-79"/><path d="M-92 -27 H-79"/><path d="M-92 -10 H-79"/><path d="M-92 7 H-79"/><path d="M-92 24 H-79"/><path d="M-92 41 H-79"/><path d="M-92 58 H-79"/><path d="M-92 75 H-79"/>
+      <path d="M92 -78 H79"/><path d="M92 -61 H79"/><path d="M92 -44 H79"/><path d="M92 -27 H79"/><path d="M92 -10 H79"/><path d="M92 7 H79"/><path d="M92 24 H79"/><path d="M92 41 H79"/><path d="M92 58 H79"/><path d="M92 75 H79"/>
+    </g>
+    <rect x="-74" y="-74" width="148" height="148" rx="10" fill="url(#metal)" stroke="#e4e8ee" stroke-width="1.5"/>
+    <path d="M-74 -30 H-30 V-74" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.35"/>
+    <path d="M74 30 H30 V74" fill="none" stroke="#5c636e" stroke-width="2" opacity="0.4"/>
+    <circle cx="-64" cy="-64" r="4" fill="#6c737d"/>
+    <circle cx="64" cy="64" r="4" fill="#6c737d"/>
+    <text x="0" y="-12" text-anchor="middle" fill="#3c424b" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" letter-spacing="2">intel</text>
+    <text x="0" y="16" text-anchor="middle" fill="#555c66" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="1.2">CORE</text>
+    <rect x="-46" y="30" width="92" height="20" rx="4" fill="#4da3ff" opacity="0.18"/>
+    <text x="0" y="44" text-anchor="middle" fill="#4da3ff" font-family="Segoe UI, Arial, sans-serif" font-size="10" font-weight="700">LGA 1700</text>
+    <path d="M-74 74 v-20 h20" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.3"/>
+    <path d="M74 -74 v20 h-20" fill="none" stroke="#3c424b" stroke-width="2" opacity="0.4"/>
+    <circle cx="0" cy="84" r="4" fill="#4da3ff" opacity="0.8"/>
+  </g>
+  <text x="30" y="330" fill="#7f8590" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.4">PROCESSADOR</text>
+  <text x="30" y="362" fill="#4da3ff" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="0.8">Intel</text>
+  <text x="30" y="386" fill="#eef0f3" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500">Core i7-13700K</text>
+  <rect x="30" y="372" width="46" height="3" rx="1.5" fill="#4da3ff" opacity="0.85"/>
+</svg>

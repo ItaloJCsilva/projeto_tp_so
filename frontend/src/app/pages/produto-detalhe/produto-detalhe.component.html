@@ -12,7 +12,7 @@
     <div class="produto">
       <div class="imagem">
         <img
-          [src]="produto.imagemUrl || imagemPadrao"
+          [src]="imagem(produto)"
           [alt]="produto.nome"
           (error)="usarImagemPadrao($event)"
         >

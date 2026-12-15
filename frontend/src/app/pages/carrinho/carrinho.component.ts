@@ -9,6 +9,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 
 import { mensagemErro } from '../../core/error.util';
+import { imagemPadrao, resolverImagemProduto } from '../../core/imagem-produto.util';
 import { ItemCarrinho } from '../../models/carrinho.model';
 import { PedidoRequest } from '../../models/pedido.model';
 import { AuthService } from '../../services/auth.service';
@@ -53,11 +54,15 @@ export class CarrinhoComponent {
     return this.carrinho.precoUnitario(item) * item.quantidade;
   }
 
+  imagem(item: ItemCarrinho): string {
+    return resolverImagemProduto(item.produtoId, item.imagemUrl);
+  }
+
   usarImagemPadrao(event: Event): void {
     const imagem = event.target as HTMLImageElement;
 
-    if (!imagem.src.endsWith("/sem-imagem.svg")) {
-      imagem.src = "/sem-imagem.svg";
+    if (!imagem.src.endsWith(imagemPadrao)) {
+      imagem.src = imagemPadrao;
     }
   }
 

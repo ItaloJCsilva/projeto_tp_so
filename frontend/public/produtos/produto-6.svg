@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="NVIDIA RTX 4090">
+
+  <defs>
+    <linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0f1013"/>
+      <stop offset="0.55" stop-color="#17191e"/>
+      <stop offset="1" stop-color="#101114"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.5" cy="0.44" r="0.55">
+      <stop offset="0" stop-color="#76b900" stop-opacity="0.26"/>
+      <stop offset="0.55" stop-color="#76b900" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#76b900" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef1f5"/>
+      <stop offset="0.35" stop-color="#b9c0ca"/>
+      <stop offset="0.6" stop-color="#8d95a1"/>
+      <stop offset="1" stop-color="#c7cdd6"/>
+    </linearGradient>
+    <linearGradient id="placa" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f343d"/>
+      <stop offset="0.5" stop-color="#22252c"/>
+      <stop offset="1" stop-color="#171a20"/>
+    </linearGradient>
+    <linearGradient id="rgb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#76b900" stop-opacity="0.25"/>
+      <stop offset="0.5" stop-color="#76b900"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="tela" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151922"/>
+      <stop offset="1" stop-color="#0b0d11"/>
+    </linearGradient>
+    <radialGradient id="lente" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#6bd5ff"/>
+      <stop offset="0.35" stop-color="#1b6f98"/>
+      <stop offset="0.72" stop-color="#0a2230"/>
+      <stop offset="1" stop-color="#05090c"/>
+    </radialGradient>
+    <pattern id="grade" width="26" height="26" patternUnits="userSpaceOnUse">
+      <path d="M26 0H0V26" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+    <filter id="sombra" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="400" height="400" fill="url(#fundo)"/>
+  <rect width="400" height="400" fill="url(#grade)"/>
+  <circle cx="200" cy="168" r="170" fill="url(#brilho)"/>
+  <path d="M0 304 H400" stroke="#ffffff" stroke-opacity="0.06"/>
+  <path d="M0 306 H400" stroke="#76b900" stroke-opacity="0.22" stroke-width="1"/>
+  <g opacity="0.5" stroke="#76b900" stroke-width="1.5" fill="none">
+    <path d="M22 24 h34 M22 24 v34"/>
+    <path d="M378 24 h-34 M378 24 v34"/>
+  </g>
+  
+  <g transform="translate(200 158)" filter="url(#sombra)">
+    <ellipse cx="0" cy="94" rx="146" ry="15" fill="#000000" opacity="0.45"/>
+    <path d="M-148 -54 H112 a24 24 0 0 1 24 24 V30 a24 24 0 0 1 -24 24 H-118 a30 30 0 0 1 -30 -30 V-36 a18 18 0 0 1 18 -18Z"
+      fill="url(#placa)" stroke="#414752" stroke-width="2"/>
+    <path d="M-148 -54 H112 a24 24 0 0 1 24 24 V-16 H-148Z" fill="#30353f" opacity="0.9"/>
+    <path d="M-132 -42 H108" stroke="#4a515d" stroke-width="2" opacity="0.7"/>
+    <g opacity="0.5" stroke="#4a515d" stroke-width="2">
+      <path d="M-44 -8 V44"/><path d="M-36 -8 V44"/><path d="M-28 -8 V44"/><path d="M-20 -8 V44"/><path d="M-12 -8 V44"/><path d="M-4 -8 V44"/><path d="M4 -8 V44"/><path d="M12 -8 V44"/><path d="M20 -8 V44"/><path d="M28 -8 V44"/><path d="M36 -8 V44"/><path d="M44 -8 V44"/><path d="M52 -8 V44"/><path d="M60 -8 V44"/><path d="M68 -8 V44"/><path d="M76 -8 V44"/>
+      <path d="M60 -8 V44"/><path d="M64.5 -8 V44"/><path d="M69 -8 V44"/><path d="M73.5 -8 V44"/><path d="M78 -8 V44"/><path d="M82.5 -8 V44"/><path d="M87 -8 V44"/><path d="M91.5 -8 V44"/><path d="M96 -8 V44"/><path d="M100.5 -8 V44"/><path d="M105 -8 V44"/><path d="M109.5 -8 V44"/><path d="M114 -8 V44"/><path d="M118.5 -8 V44"/><path d="M123 -8 V44"/><path d="M127.5 -8 V44"/>
+    </g>
+    
+    <g transform="translate(-84 8)">
+      <circle r="46" fill="#12151a" stroke="#3c424d" stroke-width="2"/>
+      <circle r="39" fill="none" stroke="#76b900" stroke-width="2.5" opacity="0.85"/>
+      <g><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(0)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(51.42857142857143)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(102.85714285714286)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(154.28571428571428)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(205.71428571428572)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(257.14285714285717)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(308.57142857142856)" fill="#5d6573" opacity="0.85"/></g>
+      <circle r="11.04" fill="#2b3039" stroke="#76b900" stroke-width="2"/>
+      <circle r="4.14" fill="#0b0d10"/>
+    </g>
+    
+    <g transform="translate(62 8)">
+      <circle r="46" fill="#12151a" stroke="#3c424d" stroke-width="2"/>
+      <circle r="39" fill="none" stroke="#76b900" stroke-width="2.5" opacity="0.85"/>
+      <g><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(0)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(51.42857142857143)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(102.85714285714286)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(154.28571428571428)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(205.71428571428572)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(257.14285714285717)" fill="#5d6573" opacity="0.85"/><path d="M0 -11.04 C 11.96 -23.92 13.799999999999999 -39.56 0 -43.239999999999995 C -8.28 -33.12 -7.36 -18.400000000000002 0 -11.04Z" transform="rotate(308.57142857142856)" fill="#5d6573" opacity="0.85"/></g>
+      <circle r="11.04" fill="#2b3039" stroke="#76b900" stroke-width="2"/>
+      <circle r="4.14" fill="#0b0d10"/>
+    </g>
+    <rect x="-132" y="58" width="104" height="12" rx="3" fill="#c9a24a"/>
+    <g fill="#a98432">
+      <rect x="-128" y="60" width="4" height="8"/><rect x="-119.5" y="60" width="4" height="8"/><rect x="-111" y="60" width="4" height="8"/><rect x="-102.5" y="60" width="4" height="8"/><rect x="-94" y="60" width="4" height="8"/><rect x="-85.5" y="60" width="4" height="8"/><rect x="-77" y="60" width="4" height="8"/><rect x="-68.5" y="60" width="4" height="8"/><rect x="-60" y="60" width="4" height="8"/><rect x="-51.5" y="60" width="4" height="8"/><rect x="-43" y="60" width="4" height="8"/><rect x="-34.5" y="60" width="4" height="8"/>
+    </g>
+    <rect x="88" y="-68" width="34" height="15" rx="4" fill="#1a1d22" stroke="#4a515d" stroke-width="1.5"/>
+    <rect x="94" y="-64" width="22" height="4" rx="2" fill="#76b900" opacity="0.9"/>
+    <rect x="-128" y="-38" width="60" height="20" rx="4" fill="#76b900" opacity="0.16"/>
+    <text x="-98" y="-24" text-anchor="middle" fill="#76b900" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.6">GEFORCE RTX</text>
+    <path d="M128 -25 l14 14 -14 14" fill="none" stroke="#76b900" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  </g>
+  <text x="30" y="330" fill="#7f8590" font-family="Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" letter-spacing="2.4">PLACA DE VÍDEO</text>
+  <text x="30" y="362" fill="#76b900" font-family="Segoe UI, Arial, sans-serif" font-size="19" font-weight="800" letter-spacing="0.8">NVIDIA</text>
+  <text x="30" y="386" fill="#eef0f3" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="500">RTX 4090</text>
+  <rect x="30" y="372" width="46" height="3" rx="1.5" fill="#76b900" opacity="0.85"/>
+</svg>

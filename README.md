@@ -2,6 +2,8 @@
 
 E-commerce de eletrônicos e hardware. O projeto completo (MySQL 8 + backend Spring Boot com Java 21 + frontend Angular) pode ser executado via Docker Compose. Para isso, consulte o [DOCKER_README.md](DOCKER_README.md).
 
+Para apresentar o trabalho ao professor (roteiro, comandos e efeitos esperados), consulte o [GUIA_APRESENTACAO.md](GUIA_APRESENTACAO.md).
+
 As instruções abaixo cobrem o desenvolvimento local (banco via Docker e backend via Maven).
 
 ## Estrutura atual
@@ -15,6 +17,7 @@ projeto_tp_so/
 ├── loadtest/                   # Script k6 e roteiro de resiliência
 ├── docker-compose.yml          # MySQL + backend + frontend
 ├── DOCKER_README.md            # Guia de execução completa via Docker
+├── GUIA_APRESENTACAO.md        # Roteiro de apresentação e comandos da demo
 ├── KUBERNETES_DEPLOY.md        # Deploy no Minikube
 ├── .env.example                # Modelo das variáveis de ambiente
 ├── .gitignore

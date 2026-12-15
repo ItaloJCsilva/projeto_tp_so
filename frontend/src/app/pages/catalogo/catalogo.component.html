@@ -22,7 +22,7 @@
         <mat-card appearance="outlined" class="produto-card">
           <a [routerLink]="['/produto', produto.id]" class="imagem-link">
             <img
-              [src]="produto.imagemUrl || imagemPadrao"
+              [src]="imagem(produto)"
               [alt]="produto.nome"
               loading="lazy"
               (error)="usarImagemPadrao($event)"

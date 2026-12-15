@@ -10,6 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { mensagemErro } from '../../core/error.util';
+import { imagemPadrao as IMAGEM_PADRAO, resolverImagemProduto } from '../../core/imagem-produto.util';
 import { Produto } from '../../models/produto.model';
 import { CarrinhoService } from '../../services/carrinho.service';
 import { ProdutoService } from '../../services/produto.service';
@@ -44,7 +45,7 @@ export class CatalogoComponent {
   readonly busca = signal('');
 
   readonly pageSize = 12;
-  readonly imagemPadrao = '/sem-imagem.svg';
+  readonly imagemPadrao = IMAGEM_PADRAO;
 
   readonly titulo = computed(() => {
     const busca = this.busca();
@@ -85,6 +86,10 @@ export class CatalogoComponent {
 
   precoPix(produto: Produto): number {
     return produto.precoPix ?? produto.preco;
+  }
+
+  imagem(produto: Produto): string {
+    return resolverImagemProduto(produto.id, produto.imagemUrl);
   }
 
   usarImagemPadrao(event: Event): void {

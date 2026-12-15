@@ -11,6 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { mensagemErro } from '../../core/error.util';
+import { imagemPadrao as IMAGEM_PADRAO, resolverImagemProduto } from '../../core/imagem-produto.util';
 import { Produto } from '../../models/produto.model';
 import { CarrinhoService } from '../../services/carrinho.service';
 import { ProdutoService } from '../../services/produto.service';
@@ -39,7 +40,7 @@ export class ProdutoDetalheComponent {
   readonly produto = signal<Produto | null>(null);
   readonly carregando = signal(true);
   readonly quantidade = signal(1);
-  readonly imagemPadrao = '/sem-imagem.svg';
+  readonly imagemPadrao = IMAGEM_PADRAO;
 
   readonly quantidades = computed(() =>
     Array.from({ length: this.produto()?.estoque ?? 0 }, (_, indice) => indice + 1)
@@ -72,6 +73,10 @@ export class ProdutoDetalheComponent {
 
   precoPix(produto: Produto): number {
     return produto.precoPix ?? produto.preco;
+  }
+
+  imagem(produto: Produto): string {
+    return resolverImagemProduto(produto.id, produto.imagemUrl);
   }
 
   usarImagemPadrao(event: Event): void {

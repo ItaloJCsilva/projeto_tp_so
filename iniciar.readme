@@ -1,0 +1,823 @@
+# Iniciar — Kubernetes e teste do projeto
+
+Guia do zero para instalar o Kubernetes local (Minikube), subir o e-commerce e testar a aplicação.
+
+O projeto é composto por:
+
+```text
+Navegador
+   |
+   v
+frontend (Angular 20 + Nginx, Service NodePort 30080)
+   |  /api/*  (proxy reverso)
+   v
+backend (Spring Boot 3 + Java 21, 2 replicas, Service ClusterIP 8080)
+   |
+   v
+mysql (MySQL 8, 1 replica, PVC de 1Gi)
+```
+
+Os manifestos ficam em `k8s/`. Para detalhes de deploy e diagnóstico, consulte também
+[KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md). Para os experimentos de carga e resiliência,
+consulte [loadtest/README.md](loadtest/README.md).
+
+> Todos os comandos devem ser executados a partir da **raiz do repositório**
+> (`projeto_tp_so/`).
+
+---
+
+## 1. O que será instalado
+
+| Ferramenta | Para que serve |
+|---|---|
+| Docker Desktop | Fornece o driver `docker` usado pelo Minikube |
+| `kubectl` | Envia comandos ao cluster |
+| `minikube` | Cria o cluster Kubernetes local |
+| `k6` (opcional) | Executa o teste de carga |
+
+---
+
+## 2. Pré-requisitos
+
+- Windows 10/11 64 bits, macOS ou Linux.
+- Virtualização habilitada na BIOS (para o Docker Desktop/WSL2).
+- Docker Desktop com WSL2 habilitado no Windows.
+- Pelo menos **4 CPUs**, **6 GB de RAM livres** e **20 GB de disco** para o cluster.
+- Acesso à internet para baixar imagens e dependências.
+- Portas livres no host quando usar `port-forward`: `8080` (backend), `8081` (frontend)
+  e `3307` (MySQL).
+
+Verifique a virtualização no Windows (PowerShell):
+
+```powershell
+Get-ComputerInfo -Property "HyperVRequirementVirtualizationFirmwareEnabled"
+```
+
+O valor deve ser `True`. Se for `False`, habilite a virtualização na BIOS/UEFI.
+
+---
+
+## 3. Instalar o Docker Desktop
+
+1. Baixe em <https://www.docker.com/products/docker-desktop/>.
+2. Durante a instalação, mantenha marcada a opção **Use WSL 2 based engine**.
+3. Reinicie a máquina se solicitado.
+4. Abra o Docker Desktop e aguarde o status **Engine running**.
+
+Confirme no terminal:
+
+```bash
+docker version
+docker compose version
+```
+
+> No Windows, use **Git Bash**, **PowerShell** ou **CMD**. O Docker Desktop precisa estar
+> aberto e em execução durante todo o uso do Minikube.
+
+---
+
+## 4. Instalar o `kubectl`
+
+### Windows
+
+```powershell
+winget install -e --id Kubernetes.kubectl
+```
+
+Alternativas:
+
+```powershell
+choco install kubernetes-cli
+# ou
+scoop install kubectl
+```
+
+### macOS
+
+```bash
+brew install kubectl
+```
+
+### Linux
+
+```bash
+curl -LO "https://dl.k8s.io/release/$(curl -L -s https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+```
+
+Confirme (e reinicie o terminal se o comando não for encontrado):
+
+```bash
+kubectl version --client
+```
+
+---
+
+## 5. Instalar o Minikube
+
+### Windows
+
+```powershell
+winget install -e --id Kubernetes.minikube
+```
+
+Alternativas:
+
+```powershell
+choco install minikube
+# ou
+scoop install minikube
+```
+
+### macOS
+
+```bash
+brew install minikube
+```
+
+### Linux
+
+```bash
+curl -LO https://storage.googleapis.com/minikube/releases/latest/minikube-linux-amd64
+sudo install minikube-linux-amd64 /usr/local/bin/minikube
+```
+
+Confirme:
+
+```bash
+minikube version
+```
+
+---
+
+## 6. Criar o cluster
+
+```bash
+minikube start --driver=docker --cpus=4 --memory=6144 --disk-size=20g
+```
+
+- `6144` = 6 GiB de RAM, suficiente para MySQL + 2 backends + 2 frontends.
+- O primeiro `start` baixa a imagem base do cluster e pode demorar alguns minutos.
+
+Se já existir um cluster criado com menos recursos, recrie:
+
+```bash
+minikube delete
+minikube start --driver=docker --cpus=4 --memory=6144 --disk-size=20g
+```
+
+Defina o contexto e confirme que o nó está pronto:
+
+```bash
+kubectl config use-context minikube
+kubectl get nodes
+```
+
+Saída esperada:
+
+```text
+NAME       STATUS   ROLES           AGE   VERSION
+minikube   Ready    control-plane   ...   v1...
+```
+
+### Habilitar o metrics-server
+
+Necessário para o HPA do backend e para os comandos `kubectl top`:
+
+```bash
+minikube addons enable metrics-server
+```
+
+Acompanhe até o pod ficar `Running` (leva cerca de 1 minuto):
+
+```bash
+kubectl get pods -n kube-system -l k8s-app=metrics-server -w
+```
+
+Valide:
+
+```bash
+kubectl top nodes
+```
+
+> Se `kubectl top` ainda retornar erro, aguarde mais um pouco e tente novamente.
+
+---
+
+## 7. Construir as imagens dentro do Minikube
+
+O Kubernetes do Minikube **não enxerga** as imagens construídas no Docker do host.
+Aponte o cliente Docker para o daemon do Minikube **no terminal atual** e construa lá.
+
+### Git Bash / WSL / Linux / macOS
+
+```bash
+eval $(minikube docker-env)
+```
+
+### PowerShell
+
+```powershell
+& minikube -p minikube docker-env --shell powershell | Invoke-Expression
+```
+
+### Prompt de Comando (CMD)
+
+```bat
+@FOR /f "tokens=*" %i IN ('minikube -p minikube docker-env --shell cmd') DO @%i
+```
+
+Confirme que o terminal aponta para o daemon do Minikube (deve imprimir `minikube`):
+
+```bash
+docker info --format '{{.Name}}'
+```
+
+Agora construa as duas imagens:
+
+```bash
+docker build -t loja-backend:1.0 ./back/demo
+docker build -t loja-frontend:1.0 ./frontend
+```
+
+Verifique:
+
+```bash
+docker images | grep loja
+# ou
+minikube image ls | grep loja
+```
+
+> O `eval $(minikube docker-env)` vale **somente para o terminal atual**.
+> Ao abrir outro terminal ou reiniciar o Minikube, repita o comando antes de rebuildar.
+
+### Alternativa (runtime `containerd`)
+
+Se os pods não encontrarem as imagens, construa direto no runtime do cluster
+(pode ser executado em qualquer terminal):
+
+```bash
+minikube image build -t loja-backend:1.0 ./back/demo
+minikube image build -t loja-frontend:1.0 ./frontend
+```
+
+Ou, se as imagens já foram construídas no Docker do host:
+
+```bash
+minikube image load loja-backend:1.0
+minikube image load loja-frontend:1.0
+```
+
+---
+
+## 8. Aplicar os manifestos
+
+```bash
+kubectl apply -f k8s/
+```
+
+O comando aplica na ordem dos nomes: Secret e ConfigMaps primeiro, depois MySQL,
+backend, frontend e HPA.
+
+Acompanhe a criação:
+
+```bash
+kubectl get pods -w
+```
+
+Saída esperada após alguns minutos:
+
+```text
+NAME                        READY   STATUS    RESTARTS   AGE
+mysql-xxxxxxxxx-xxxxx       1/1     Running   0          2m
+backend-xxxxxxxxx-xxxxx     1/1     Running   0          90s
+backend-xxxxxxxxx-xxxxx     1/1     Running   0          90s
+frontend-xxxxxxxxx-xxxxx    1/1     Running   0          90s
+frontend-xxxxxxxxx-xxxxx    1/1     Running   0          90s
+```
+
+Verificações úteis:
+
+```bash
+kubectl get pvc
+kubectl get svc
+kubectl get hpa backend-hpa
+kubectl rollout status deployment/mysql
+kubectl rollout status deployment/backend
+kubectl rollout status deployment/frontend
+```
+
+> O backend tem um `initContainer` que espera o MySQL na porta `3306` antes de iniciar.
+> O MySQL executa o `init.sql` **somente na primeira inicialização do volume**.
+
+---
+
+## 9. Acessar a aplicação
+
+### Opção A — URL do Minikube (recomendado)
+
+```bash
+minikube service frontend --url
+```
+
+Copie a URL exibida (algo como `http://127.0.0.1:xxxxx`) e abra no navegador.
+
+Para abrir direto no navegador padrão:
+
+```bash
+minikube service frontend
+```
+
+> No driver `docker` (Windows/macOS), o IP interno do Minikube normalmente não é
+> acessível pelo host. Por isso use `minikube service` em vez de `http://<ip>:30080`.
+
+### Opção B — port-forward (mais estável para testes)
+
+Em um terminal separado:
+
+```bash
+kubectl port-forward svc/frontend 8081:80
+```
+
+Acesse: <http://localhost:8081>
+
+> Mantenha esse terminal aberto enquanto estiver testando.
+
+### Credenciais do ADMIN (desenvolvimento)
+
+Criadas no primeiro start do backend a partir do ConfigMap/Secret:
+
+| Campo | Valor |
+|---|---|
+| E-mail | `admin@loja.com` (ConfigMap `loja-config`) |
+| Senha | `admin-minikube-123` (Secret `loja-secret`) |
+
+> Troque os valores de `k8s/00-secret.yaml` antes de usar em qualquer ambiente real.
+
+---
+
+## 10. Testar o projeto
+
+### 10.1 Teste funcional no navegador
+
+Acesse o frontend e verifique:
+
+| Teste | Resultado esperado |
+|---|---|
+| Página inicial | Catálogo carrega com 5 categorias e 30 produtos |
+| Filtro por categoria | Lista apenas os produtos da categoria |
+| Busca por nome | Ex.: `rtx` retorna produtos correspondentes |
+| Cadastro de cliente | Novo usuário criado com sucesso |
+| Login | Token JWT retornado e sessão iniciada |
+| Carrinho e pedido | Pedido criado com status `CRIADO` e estoque reduzido |
+| Login do ADMIN | Acesso ao painel administrativo |
+| Criar/editar produto (ADMIN) | Alteração refletida no catálogo |
+
+### 10.2 Teste dos endpoints da API
+
+Use a URL do frontend (`BASE_URL`) para todas as chamadas, pois o Nginx faz o proxy
+de `/api` para o backend.
+
+Git Bash/Linux/macOS:
+
+```bash
+export BASE_URL=$(minikube service frontend --url)
+echo "$BASE_URL"
+```
+
+PowerShell:
+
+```powershell
+$env:BASE_URL = (minikube service frontend --url)
+$env:BASE_URL
+```
+
+Ou, com `port-forward`, use `http://localhost:8081`.
+
+**Health check:**
+
+```bash
+curl -i "$BASE_URL/api/produtos?page=0&size=1"
+curl -i "$BASE_URL/api/categorias"
+```
+
+Resposta esperada: `200 OK` com JSON contendo `content`/`totalElements` e a lista de categorias.
+
+**Login do ADMIN:**
+
+```bash
+curl -i -X POST "$BASE_URL/api/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@loja.com","senha":"admin-minikube-123"}'
+```
+
+Resposta esperada: `200 OK` com `token`, `tipo`, `nome`, `email`, `papel` e `expiraEm`.
+
+**Cadastro de um cliente:**
+
+```bash
+curl -i -X POST "$BASE_URL/api/auth/register" \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Cliente Teste","email":"cliente@teste.com","senha":"Senha@123"}'
+```
+
+Resposta esperada: `201 Created` com `papel: "CLIENTE"`.
+
+**Rota protegida sem token (deve falhar):**
+
+```bash
+curl -i "$BASE_URL/api/pedidos/meus"
+```
+
+Resposta esperada: `401 Unauthorized`.
+
+Para testar com token, copie o valor de `token` do login e use:
+
+```bash
+curl -i "$BASE_URL/api/pedidos/meus" \
+  -H "Authorization: Bearer SEU_TOKEN"
+```
+
+> No PowerShell, se `curl` abrir o `Invoke-WebRequest`, use `curl.exe`.
+
+### 10.3 Verificar o banco de dados
+
+Confira as tabelas:
+
+```bash
+kubectl exec deployment/mysql -- sh -c \
+  'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "USE lojadb; SHOW TABLES;"'
+```
+
+Resultado esperado:
+
+```text
+categoria
+item_pedido
+pedido
+produto
+usuario
+```
+
+Confira os dados de exemplo (30 produtos):
+
+```bash
+kubectl exec deployment/mysql -- sh -c \
+  'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT COUNT(*) FROM lojadb.produto;"'
+```
+
+Acesso interativo ao MySQL (opcional):
+
+```bash
+kubectl port-forward svc/mysql 3307:3306
+```
+
+Em outro terminal:
+
+```bash
+mysql -h 127.0.0.1 -P 3307 -u loja -p lojadb
+```
+
+Senha: `loja-minikube-123` (valor de `DB_PASS` no Secret).
+
+### 10.4 Verificar a resiliência básica
+
+**Um pod do backend cai — o site continua no ar:**
+
+```bash
+kubectl get pods -l app=backend
+POD=$(kubectl get pods -l app=backend -o jsonpath='{.items[0].metadata.name}')
+kubectl delete pod "$POD"
+kubectl get pods -l app=backend -w
+```
+
+O Deployment recria o pod automaticamente e o outro continua atendendo.
+
+**O pod do MySQL cai — os dados persistem:**
+
+```bash
+kubectl delete pod -l app=mysql
+kubectl rollout status deployment/mysql
+curl -s "$BASE_URL/api/produtos?page=0&size=1"
+```
+
+O PVC `mysql-data` mantém os dados. Confirme que o total de produtos continua o mesmo.
+
+---
+
+## 11. Teste de carga e HPA (opcional)
+
+### Instalar o k6
+
+**Windows:**
+
+```powershell
+winget install k6 --source winget
+```
+
+Alternativas: `choco install k6` ou `scoop install k6`.
+
+**macOS:**
+
+```bash
+brew install k6
+```
+
+**Linux:**
+
+```bash
+sudo snap install k6
+```
+
+Confirme:
+
+```bash
+k6 version
+```
+
+### Executar o teste
+
+Com `BASE_URL` definida (veja a seção 10.2):
+
+```bash
+k6 run loadtest/teste.js
+```
+
+Ou em uma única linha:
+
+```bash
+BASE_URL=$(minikube service frontend --url) k6 run loadtest/teste.js
+```
+
+No PowerShell:
+
+```powershell
+$env:BASE_URL = (minikube service frontend --url)
+k6 run .\loadtest\teste.js
+```
+
+Durante o teste, acompanhe o autoescalonamento em outro terminal:
+
+```bash
+kubectl get hpa -w
+kubectl get pods -l app=backend -w
+kubectl top pods -l app=backend
+```
+
+O HPA (`k8s/05-hpa.yaml`) usa de **2 a 6 réplicas**, com alvo de **50% do CPU request**
+(`200m` por pod, ou seja, `100m`). O teste dura 2 minutos: 30 s até 50 VUs, 1 min até
+200 VUs e 30 s até 0. Os thresholds são `http_req_failed < 5%` e `p(95) < 2000 ms`.
+
+O roteiro completo com os quatro experimentos de resiliência (autoescalonamento,
+queda de 1 pod, caos total e queda do MySQL) e a tabela de resultados está em
+[loadtest/README.md](loadtest/README.md).
+
+---
+
+## 12. Rebuild após alterar o código
+
+### Backend
+
+```bash
+eval $(minikube docker-env)
+docker build -t loja-backend:1.0 ./back/demo
+kubectl rollout restart deployment/backend
+kubectl rollout status deployment/backend
+```
+
+### Frontend
+
+```bash
+eval $(minikube docker-env)
+docker build -t loja-frontend:1.0 ./frontend
+kubectl rollout restart deployment/frontend
+kubectl rollout status deployment/frontend
+```
+
+> Os manifestos usam `imagePullPolicy: IfNotPresent` e a tag fixa `:1.0`.
+> Após rebuildar, o `rollout restart` garante que os pods sejam recriados com a nova imagem.
+
+No PowerShell, troque a primeira linha por:
+
+```powershell
+& minikube -p minikube docker-env --shell powershell | Invoke-Expression
+```
+
+---
+
+## 13. Troubleshooting
+
+### `ImagePullBackOff` / `ErrImagePull`
+
+A imagem não existe no runtime do Minikube ou a tag está diferente.
+
+```bash
+kubectl describe pod <nome-do-pod>
+minikube image ls | grep loja
+docker info --format '{{.Name}}'   # deve imprimir "minikube"
+```
+
+Refaça o passo 7 (build dentro do Minikube) e recrie os pods:
+
+```bash
+kubectl rollout restart deployment/backend
+kubectl rollout restart deployment/frontend
+```
+
+Os manifestos esperam exatamente `loja-backend:1.0` e `loja-frontend:1.0`.
+
+### `CrashLoopBackOff`
+
+```bash
+kubectl logs deployment/backend --previous
+kubectl describe pod <nome-do-pod>
+```
+
+Causas comuns:
+
+1. **`JWT_SECRET` com menos de 32 bytes** — o backend falha no startup.
+   ```bash
+   kubectl get secret loja-secret -o jsonpath="{.data.JWT_SECRET}" | base64 -d | wc -c
+   ```
+   Gere um novo segredo (`openssl rand -base64 48`), atualize o `00-secret.yaml`,
+   reaplique e reinicie o backend.
+
+2. **Schema ausente / PVC antigo** — erro `Schema-validation: missing table`.
+   O `init.sql` só roda em volume vazio. Para recriar (⚠️ apaga os dados):
+   ```bash
+   kubectl scale deployment/mysql --replicas=0
+   kubectl delete pvc mysql-data
+   kubectl apply -f k8s/02-mysql.yaml
+   ```
+   Com o banco no ar, também é possível aplicar o schema manualmente:
+   ```bash
+   kubectl exec -i deployment/mysql -- sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < database/scripts/init.sql
+   kubectl rollout restart deployment/backend
+   ```
+
+3. **`OOMKilled` (exit code 137)** — aumente `resources.limits.memory` em
+   `k8s/03-backend.yaml` (ex.: `768Mi`) e reaplique.
+
+### Backend sem conexão com o MySQL
+
+```bash
+kubectl get pods -l app=mysql
+kubectl get endpoints mysql
+kubectl logs deployment/mysql
+kubectl logs deployment/backend
+```
+
+Se a senha do Secret foi alterada depois do primeiro start, o banco continua com a
+senha antiga. Recrie o PVC ou altere a senha dentro do MySQL:
+
+```bash
+kubectl exec -it deployment/mysql -- mysql -uroot -p
+```
+
+```sql
+ALTER USER 'loja'@'%' IDENTIFIED BY 'loja-minikube-123';
+FLUSH PRIVILEGES;
+```
+
+### Pods ou PVC em `Pending`
+
+```bash
+kubectl get pvc
+kubectl describe pvc mysql-data
+kubectl get pods -n kube-system
+```
+
+No Minikube, a StorageClass padrão (`standard`) deve provisionar o volume.
+Verifique se o addon `storage-provisioner` está ativo:
+
+```bash
+minikube addons list
+```
+
+Se faltar CPU/memória:
+
+```bash
+minikube stop
+minikube start --cpus=4 --memory=6144
+```
+
+### HPA com `TARGETS: <unknown>`
+
+O metrics-server ainda não está pronto ou não foi habilitado:
+
+```bash
+minikube addons enable metrics-server
+kubectl get pods -n kube-system -l k8s-app=metrics-server
+kubectl top nodes
+```
+
+Aguarde cerca de 1 minuto e consulte novamente:
+
+```bash
+kubectl get hpa backend-hpa
+```
+
+### NodePort 30080 não abre no navegador
+
+No driver `docker` (Windows/macOS), `http://localhost:30080` normalmente não funciona.
+Use:
+
+```bash
+minikube service frontend --url
+```
+
+ou:
+
+```bash
+kubectl port-forward svc/frontend 8081:80
+```
+
+### Frontend retorna 502/503
+
+O Nginx não encontrou um backend saudável. Verifique:
+
+```bash
+kubectl get pods -l app=backend
+kubectl get endpoints backend
+kubectl logs deployment/backend --tail=100
+```
+
+Se o MySQL estiver fora, o health `/actuator/health` fica `DOWN` e os pods saem dos
+endpoints até o banco voltar.
+
+---
+
+## 14. Parar e limpar
+
+Parar o cluster mantendo o estado:
+
+```bash
+minikube stop
+```
+
+Retomar:
+
+```bash
+minikube start
+```
+
+Remover apenas os recursos do projeto (⚠️ remove o PVC e os dados do banco):
+
+```bash
+kubectl delete -f k8s/
+```
+
+Apagar o cluster, imagens e volumes:
+
+```bash
+minikube delete
+```
+
+---
+
+## 15. Checklist rápido
+
+```bash
+# 1. Cluster no ar
+minikube start --driver=docker --cpus=4 --memory=6144 --disk-size=20g
+minikube addons enable metrics-server
+
+# 2. Imagens dentro do Minikube
+eval $(minikube docker-env)
+docker build -t loja-backend:1.0 ./back/demo
+docker build -t loja-frontend:1.0 ./frontend
+
+# 3. Aplicar os manifestos
+kubectl apply -f k8s/
+
+# 4. Conferir a saúde
+kubectl get pods
+kubectl get pvc
+kubectl get hpa
+
+# 5. Abrir a loja
+minikube service frontend --url
+
+# 6. Testar a API
+export BASE_URL=$(minikube service frontend --url)
+curl "$BASE_URL/api/produtos?page=0&size=1"
+curl "$BASE_URL/api/categorias"
+
+# 7. Teste de carga (opcional)
+k6 run loadtest/teste.js
+
+# 8. Limpeza
+kubectl delete -f k8s/
+minikube stop
+```
+
+---
+
+## Observações de segurança
+
+- Os valores em `k8s/00-secret.yaml` são **somente para desenvolvimento local**.
+- O `JWT_SECRET` precisa ter no mínimo 32 bytes.
+- Em produção, use SealedSecrets/External Secrets, TLS na entrada, banco gerenciado e
+  nunca versione segredos reais no Git.
+- O MySQL usa `strategy: Recreate` porque o PVC é `ReadWriteOnce`; ele não possui alta
+  disponibilidade neste MVP.

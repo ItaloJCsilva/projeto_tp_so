@@ -1,0 +1,197 @@
+# ============================================================
+# Backend Spring Boot: 3 replicas, uma por no.
+#
+# - O initContainer espera a tabela lojadb.categoria existir.
+#   Isso substitui a dependencia do data.sql rodando em cada
+#   replica (o seed agora e feito pelo Job db-init).
+# - O readiness usa /actuator/health/readiness (inclui o banco).
+# - O liveness usa /actuator/health/liveness (nao depende do
+#   banco, evitando reinicios em cascata durante um failover).
+# ============================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: loja
+  labels:
+    app: backend
+    app.kubernetes.io/component: backend
+spec:
+  replicas: 3
+  minReadySeconds: 5
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Mantem 2 pods no ar durante o rolling update.
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+        app.kubernetes.io/component: backend
+    spec:
+      terminationGracePeriodSeconds: 30
+      # Garante uma replica por no no estado estavel.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: backend
+      initContainers:
+        - name: wait-for-schema
+          image: mariadb:11.4.14
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: DB_USER
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: DB_PASS
+          command:
+            - /bin/bash
+            - -c
+            - |
+              until mariadb --protocol=tcp --skip-ssl --connect-timeout=3 \
+                -h db -P 3306 -u "${DB_USER}" \
+                -e "SELECT 1 FROM lojadb.categoria LIMIT 1" >/dev/null 2>&1; do
+                echo "Aguardando o schema lojadb.categoria..."
+                sleep 3
+              done
+              echo "Schema pronto."
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+      containers:
+        - name: backend
+          image: loja-backend:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "docker"
+            # O seed e feito pelo Job db-init, uma unica vez.
+            - name: SPRING_SQL_INIT_MODE
+              value: "never"
+            - name: DB_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: DB_URL
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: DB_USER
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: DB_PASS
+            - name: DB_POOL_SIZE
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: DB_POOL_SIZE
+            - name: JPA_SHOW_SQL
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: JPA_SHOW_SQL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: JWT_SECRET
+            - name: ADMIN_EMAIL
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: ADMIN_EMAIL
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: ADMIN_PASSWORD
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 4
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: loja
+  labels:
+    app: backend
+    app.kubernetes.io/component: backend
+spec:
+  type: ClusterIP
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: backend-pdb
+  namespace: loja
+  labels:
+    app: backend
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: backend

@@ -1,0 +1,44 @@
+# ============================================================
+# HPA do backend.
+#
+# O minimo e 3 para manter a regra "uma replica por no" mesmo
+# quando ninguem esta acessando. Sob carga, o HPA pode chegar a
+# 6 (duas por no), mas nunca fica abaixo de 3.
+#
+# Requer o metrics-server, que ja vem habilitado no k3s.
+# Confira com: kubectl top nodes
+# ============================================================
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend-hpa
+  namespace: loja
+  labels:
+    app: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: 3
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Percent
+          value: 100
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60

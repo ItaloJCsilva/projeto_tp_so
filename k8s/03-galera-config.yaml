@@ -1,0 +1,182 @@
+# ============================================================
+# Configuracao do MariaDB Galera + script de bootstrap.
+#
+# O MariaDB oficial NAO le variaveis GALERA_*. Por isso a
+# configuracao vai em um arquivo .cnf montado no container e o
+# bootstrap e decidido por um script proprio.
+#
+# O script so usa --wsrep-new-cluster quando:
+#   1. o pod e o db-0;
+#   2. o datadir esta vazio (primeiro boot) ou o grastate.dat
+#      indica safe_to_bootstrap: 1 (ultimo no a sair);
+#   3. nenhum peer esta com a Galera pronta (WSREP_READY=ON).
+#
+# Se um peer responde em 3306 mas ainda nao esta pronto, o script
+# espera e sai para o Kubernetes reiniciar o pod, em vez de criar
+# um segundo cluster (split-brain).
+# ============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: galera-config
+  namespace: loja
+  labels:
+    app.kubernetes.io/part-of: loja
+data:
+  galera.cnf: |
+    [mariadbd]
+    wsrep_on                  = ON
+    wsrep_provider            = /usr/lib/galera/libgalera_smm.so
+    wsrep_cluster_name        = loja-galera
+    wsrep_cluster_address     = gcomm://db-0.db-headless.loja.svc.cluster.local,db-1.db-headless.loja.svc.cluster.local,db-2.db-headless.loja.svc.cluster.local
+    wsrep_sst_method          = mariabackup
+    wsrep_slave_threads       = 4
+    wsrep_retry_autocommit    = 3
+    wsrep_provider_options    = "gmcast.listen_addr=tcp://0.0.0.0:4567"
+
+    # Obrigatorios/recomendados pelo Galera.
+    binlog_format             = ROW
+    default_storage_engine    = InnoDB
+    innodb_autoinc_lock_mode  = 2
+
+    # O container precisa aceitar conexoes de outros pods.
+    bind-address              = 0.0.0.0
+
+    # Consistencia de charset com o init.sql.
+    character-set-server      = utf8mb4
+    collation-server          = utf8mb4_unicode_ci
+
+    # Ajustado para 1 GiB de limite por pod.
+    innodb_buffer_pool_size   = 256M
+    max_connections           = 200
+
+    # wsrep_node_name, wsrep_node_address e wsrep_sst_auth sao
+    # passados pelo start-galera.sh. A senha do SST vem do Secret
+    # e nao pode ficar neste ConfigMap.
+
+  start-galera.sh: |
+    #!/bin/bash
+    set -euo pipefail
+
+    DATADIR="/var/lib/mysql"
+    GRASTATE="${DATADIR}/grastate.dat"
+    ENTRYPOINT="/usr/local/bin/docker-entrypoint.sh"
+    CLUSTER_DOMAIN="db-headless.loja.svc.cluster.local"
+    PEERS=(
+      "db-0.${CLUSTER_DOMAIN}"
+      "db-1.${CLUSTER_DOMAIN}"
+      "db-2.${CLUSTER_DOMAIN}"
+    )
+
+    log() {
+      echo "[galera-start $(date -u +%H:%M:%S)] $*"
+    }
+
+    # Executa uma consulta simples em um peer. O timeout evita
+    # travar o bootstrap se o peer aceitar TCP e nao responder.
+    mysql_peer() {
+      local host="$1"
+      shift
+      MYSQL_PWD="${MARIADB_ROOT_PASSWORD}" timeout 5 \
+        mariadb --protocol=tcp --skip-ssl --connect-timeout=2 \
+          -h "${host}" -P 3306 -u root -N -B "$@" 2>/dev/null
+    }
+
+    peer_responds() {
+      local host="$1"
+      mysql_peer "${host}" -e "SELECT 1" >/dev/null 2>&1
+    }
+
+    peer_ready() {
+      local host="$1" value
+      value="$(mysql_peer "${host}" \
+        -e "SELECT VARIABLE_VALUE FROM information_schema.GLOBAL_STATUS WHERE VARIABLE_NAME='WSREP_READY'")" || return 1
+      [ "${value}" = "ON" ]
+    }
+
+    cluster_available() {
+      local peer short
+      for peer in "${PEERS[@]}"; do
+        short="${peer%%.*}"
+        [ "${short}" = "${HOSTNAME}" ] && continue
+        if peer_ready "${peer}"; then
+          log "peer ${short} com Galera pronta; entrando no cluster existente"
+          return 0
+        fi
+      done
+      return 1
+    }
+
+    peer_starting() {
+      local peer short
+      for peer in "${PEERS[@]}"; do
+        short="${peer%%.*}"
+        [ "${short}" = "${HOSTNAME}" ] && continue
+        if peer_responds "${peer}"; then
+          log "peer ${short} responde em 3306 mas ainda nao esta pronto (WSREP_READY != ON)"
+          return 0
+        fi
+      done
+      return 1
+    }
+
+    safe_to_bootstrap() {
+      [ -f "${GRASTATE}" ] \
+        && grep -qE '^safe_to_bootstrap:[[:space:]]*1' "${GRASTATE}"
+    }
+
+    # A senha vai como argumento porque o entrypoint oficial
+    # remove MARIADB_ROOT_PASSWORD do ambiente antes do exec final.
+    # Evite ":" na senha do root: ele e o separador do SST auth.
+    ARGS=(
+      mariadbd
+      "--wsrep-node-name=${HOSTNAME}"
+      "--wsrep-node-address=${POD_IP}"
+      "--wsrep-sst-auth=root:${MARIADB_ROOT_PASSWORD}"
+    )
+
+    # 1) Se existe um cluster com Galera pronta, este no entra nele.
+    if cluster_available; then
+      exec "${ENTRYPOINT}" "${ARGS[@]}"
+    fi
+
+    # 2) Existe peer iniciando, mas ainda sem cluster pronto.
+    #    Nao crie um segundo cluster; saia e tente de novo.
+    if peer_starting; then
+      log "existe peer iniciando; saindo para o Kubernetes reiniciar este pod"
+      exit 1
+    fi
+
+    # 3) Nenhum peer responde. Primeiro boot do cluster.
+    if [ ! -d "${DATADIR}/mysql" ]; then
+      if [ "${HOSTNAME}" = "db-0" ]; then
+        log "datadir vazio e nenhum peer; criando o cluster pelo db-0"
+        exec "${ENTRYPOINT}" "${ARGS[@]}" --wsrep-new-cluster
+      fi
+      log "datadir vazio, mas este pod nao e o db-0; saindo para tentar de novo"
+      exit 1
+    fi
+
+    # 4) Datadir existente e nenhum peer: so o db-0 pode reiniciar
+    #    o cluster, e apenas se o grastate indicar que ele foi o
+    #    ultimo no a sair.
+    if [ "${HOSTNAME}" = "db-0" ] && safe_to_bootstrap; then
+      log "nenhum peer e grastate seguro; reiniciando o cluster pelo db-0"
+      exec "${ENTRYPOINT}" "${ARGS[@]}" --wsrep-new-cluster
+    fi
+
+    if [ "${HOSTNAME}" = "db-0" ] && [ "${ALLOW_UNSAFE_BOOTSTRAP:-false}" = "true" ]; then
+      log "ATENCAO: bootstrap forcado por ALLOW_UNSAFE_BOOTSTRAP=true"
+      exec "${ENTRYPOINT}" "${ARGS[@]}" --wsrep-new-cluster
+    fi
+
+    log "ERRO: nenhum peer pronto e este no nao pode iniciar o cluster com seguranca."
+    log "Conteudo atual do grastate.dat:"
+    if [ -f "${GRASTATE}" ]; then
+      cat "${GRASTATE}"
+    else
+      log "arquivo ${GRASTATE} ausente"
+    fi
+    log "Confirme que os outros nos do banco estao realmente desligados."
+    log "A recuperacao assistida esta em KUBERNETES_DEPLOY.md (secao 12)."
+    exit 1

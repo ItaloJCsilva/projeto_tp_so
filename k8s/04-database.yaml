@@ -1,0 +1,229 @@
+# ============================================================
+# Banco de dados: MariaDB 11.4 + Galera (3 nos).
+#
+# - StatefulSet com 3 replicas (db-0, db-1, db-2).
+# - Anti-affinity obrigatoria: um pod por no do cluster.
+# - Cada pod tem seu PVC local-path (dados persistem no no).
+# - Servico headless para o Galera e servico ClusterIP para a app.
+# - PDB garante pelo menos 2 nos durante manutencoes planejadas.
+#
+# Quorum: 2 de 3. Com uma maquina desligada o banco continua
+# aceitando leituras e escritas.
+# ============================================================
+
+# Servico headless: DNS estavel para db-0, db-1 e db-2.
+# publishNotReadyAddresses permite que os joiner encontrem os
+# peers antes de estarem Ready.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db-headless
+  namespace: loja
+  labels:
+    app: db
+    app.kubernetes.io/component: database
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+    - name: galera
+      port: 4567
+      targetPort: galera
+    - name: ist
+      port: 4568
+      targetPort: ist
+    - name: sst
+      port: 4444
+      targetPort: sst
+---
+# Servico usado pelo backend. O kube-proxy so envia conexoes
+# para pods que passam na readiness probe (Galera Synced/Ready).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: loja
+  labels:
+    app: db
+    app.kubernetes.io/component: database
+spec:
+  type: ClusterIP
+  selector:
+    app: db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: loja
+  labels:
+    app: db
+    app.kubernetes.io/component: database
+spec:
+  serviceName: db-headless
+  replicas: 3
+  podManagementPolicy: OrderedReady
+  minReadySeconds: 10
+  revisionHistoryLimit: 5
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Retain
+    whenScaled: Retain
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+        app.kubernetes.io/component: database
+    spec:
+      terminationGracePeriodSeconds: 120
+      # Um pod por no. Se um no cair, o pod dele fica Pending
+      # (o PVC local tambem esta preso ao no); os outros dois
+      # continuam formando quorum.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: db
+              topologyKey: kubernetes.io/hostname
+      containers:
+        - name: mariadb
+          image: mariadb:11.4.14
+          imagePullPolicy: IfNotPresent
+          # O ENTRYPOINT oficial recebe /bin/bash, repassa o
+          # controle ao script e o script chama o entrypoint de
+          # novo com mariadbd + os argumentos do Galera.
+          command:
+            - /bin/bash
+            - /opt/galera/start-galera.sh
+          ports:
+            - name: mysql
+              containerPort: 3306
+            - name: galera
+              containerPort: 4567
+            - name: ist
+              containerPort: 4568
+            - name: sst
+              containerPort: 4444
+          env:
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: MARIADB_ROOT_PASSWORD
+            - name: MARIADB_DATABASE
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: MARIADB_DATABASE
+            - name: MARIADB_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: loja-config
+                  key: DB_USER
+            - name: MARIADB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: loja-secret
+                  key: DB_PASS
+            # IP do pod usado pelo Galera para se anunciar.
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            # false por padrao. Use true apenas na recuperacao
+            # assistida descrita no guia.
+            - name: ALLOW_UNSAFE_BOOTSTRAP
+              value: "false"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+          # Durante o SST inicial o banco pode demorar. A startup
+          # probe cobre ate 10 minutos sem a liveness matar o pod.
+          startupProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - healthcheck.sh --connect --galera_online --galera_ready
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - healthcheck.sh --connect --galera_online --galera_ready
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          # A liveness NAO testa quorum: um no isolado deve
+          # continuar vivo para poder voltar ao cluster, e nao
+          # entrar em CrashLoop.
+          livenessProbe:
+            exec:
+              command:
+                - /bin/bash
+                - -c
+                - healthcheck.sh --connect --innodb_initialized
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: galera
+              mountPath: /opt/galera
+            # Monta somente o .cnf, sem esconder os arquivos que
+            # ja existem em /etc/mysql/conf.d.
+            - name: galera
+              mountPath: /etc/mysql/conf.d/99-galera.cnf
+              subPath: galera.cnf
+      volumes:
+        - name: galera
+          configMap:
+            name: galera-config
+            defaultMode: 0555
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          app: db
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 2Gi
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: db-pdb
+  namespace: loja
+  labels:
+    app: db
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: db

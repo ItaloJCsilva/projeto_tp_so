@@ -1,0 +1,7 @@
+# Scripts e manifestos rodam em Linux: force LF mesmo no Windows.
+*.sh   text eol=lf
+*.yaml text eol=lf
+*.yml  text eol=lf
+*.sql  text eol=lf
+*.js   text eol=lf
+*.md   text eol=lf

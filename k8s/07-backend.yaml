@@ -46,7 +46,7 @@ spec:
               app: backend
       initContainers:
         - name: wait-for-schema
-          image: mariadb:11.4.14
+          image: mariadb:11.8.10
           imagePullPolicy: IfNotPresent
           env:
             - name: DB_USER

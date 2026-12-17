@@ -6,9 +6,9 @@ import com.eshop.demo.repository.UsuarioRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
 
@@ -32,21 +32,46 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     @Override
-    @Transactional
     public void run(String... args) {
         String email = adminEmail.trim().toLowerCase(Locale.ROOT);
 
-        if (usuarioRepository.existsByEmail(email)) {
-            return;
+        // Com 3 replicas do backend subindo juntas, as tres podem
+        // passar pelo existsByEmail antes de qualquer INSERT. A
+        // constraint uk_usuario_email garante que so uma vence; as
+        // outras recebem DataAccessException. Nesse caso, basta
+        // confirmar que o ADMIN ja existe e seguir.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                if (usuarioRepository.existsByEmail(email)) {
+                    return;
+                }
+
+                Usuario admin = new Usuario();
+                admin.setNome("Administrador");
+                admin.setEmail(email);
+                admin.setSenhaHash(passwordEncoder.encode(adminPassword));
+                admin.setPapel(Papel.ADMIN);
+                usuarioRepository.saveAndFlush(admin);
+
+                log.info("Usuário ADMIN inicial criado com o e-mail {}", email);
+                return;
+            } catch (DataAccessException ex) {
+                if (usuarioRepository.existsByEmail(email)) {
+                    log.info("Usuário ADMIN {} já existe (criado por outra réplica).", email);
+                    return;
+                }
+                if (attempt == 3) {
+                    throw ex;
+                }
+                log.warn("Falha ao criar o ADMIN (tentativa {}); repetindo em 1s: {}",
+                        attempt, ex.getMessage());
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw ex;
+                }
+            }
         }
-
-        Usuario admin = new Usuario();
-        admin.setNome("Administrador");
-        admin.setEmail(email);
-        admin.setSenhaHash(passwordEncoder.encode(adminPassword));
-        admin.setPapel(Papel.ADMIN);
-        usuarioRepository.save(admin);
-
-        log.info("Usuário ADMIN inicial criado com o e-mail {}", email);
     }
 }

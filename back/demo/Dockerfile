@@ -1,7 +1,7 @@
 # ============================================================
 # Estagio 1: build do jar com Maven + JDK 21
 # ============================================================
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9.16-eclipse-temurin-21 AS build
 
 WORKDIR /build
 
@@ -16,7 +16,7 @@ RUN mvn -B clean package -DskipTests
 # ============================================================
 # Estagio 2: runtime minimo (JRE 21 Alpine, usuario nao-root)
 # ============================================================
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:21.0.13_9-jre-alpine
 
 # Usuario sem privilegios para executar a aplicacao
 RUN addgroup -S app && adduser -S app -G app

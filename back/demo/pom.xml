@@ -50,6 +50,15 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Driver nativo do MariaDB, usado no Kubernetes. O MySQL Connector/J
+             8+ nao e compativel com MariaDB 11.x. Os dois drivers convivem no
+             classpath; a URL jdbc:mariadb escolhe este. -->
+        <dependency>
+            <groupId>org.mariadb.jdbc</groupId>
+            <artifactId>mariadb-java-client</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>

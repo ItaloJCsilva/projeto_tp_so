@@ -95,7 +95,9 @@ metadata:
     metallb.universe.tf/address-pool: loja-vip
 spec:
   type: LoadBalancer
-  # Cluster permite que qualquer no com speaker responda pelo VIP.
+  # Cluster: o no que recebe o VIP encaminha para qualquer pod do
+  # frontend, inclusive de outro no. Com 3 replicas espalhadas, o
+  # trafego e distribuido entre as tres.
   externalTrafficPolicy: Cluster
   sessionAffinity: None
   selector:

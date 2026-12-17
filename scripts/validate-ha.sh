@@ -2,10 +2,13 @@
 # ============================================================
 # Valida a distribuicao das replicas, o VIP e o estado do Galera.
 # Rode com o cluster saudavel (tres nos Ready).
+#
+# Codigo de saida: 0 = tudo certo; 1 = alguma verificacao falhou.
 # ============================================================
 set -euo pipefail
 
 NS="${NAMESPACE:-loja}"
+FAIL=0
 
 echo "== Nos =="
 kubectl get nodes -o wide
@@ -23,6 +26,10 @@ for comp in frontend backend db; do
   total="${#nodes[@]}"
   unique="$(printf '%s\n' "${nodes[@]}" | sort -u | sed '/^$/d' | wc -l | tr -d ' ')"
   printf '%-10s %s pods em %s nos\n' "${comp}" "${total}" "${unique}"
+  if [ "${total}" -lt 3 ] || [ "${unique}" -lt 3 ]; then
+    echo "  FALHA: esperado 3 pods em 3 nos diferentes."
+    FAIL=1
+  fi
 done
 
 echo
@@ -45,18 +52,37 @@ VIP="$(kubectl -n "${NS}" get svc frontend -o jsonpath='{.status.loadBalancer.in
 echo
 if [ -n "${VIP}" ]; then
   echo "VIP: ${VIP}"
-  curl -s -o /dev/null -w 'HTTP via VIP: %{http_code}\n' "http://${VIP}/" || true
+  CODE="$(curl -s -o /dev/null -m 5 -w '%{http_code}' "http://${VIP}/" 2>/dev/null || true)"
+  printf 'HTTP via VIP: %s\n' "${CODE:-000}"
+  [ "${CODE}" = "200" ] || { echo "  FALHA: o VIP nao respondeu 200."; FAIL=1; }
 else
-  echo "VIP ainda pendente."
+  echo "FALHA: VIP ainda pendente."
+  FAIL=1
 fi
 
 echo
 echo "== Galera =="
-POD="$(kubectl -n "${NS}" get pod -l app=db -o jsonpath='{.items[0].metadata.name}')"
+POD="$(kubectl -n "${NS}" get pod -l app=db -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || true)"
 if [ -n "${POD}" ]; then
-  kubectl -n "${NS}" exec "${POD}" -- bash -lc \
-    'mariadb --defaults-extra-file=/var/lib/mysql/.my-healthcheck.cnf -N -B \
-       -e "SHOW STATUS LIKE \"wsrep_cluster_size\"; SHOW STATUS LIKE \"wsrep_ready\"; SHOW STATUS LIKE \"wsrep_local_state_comment\";"' || true
+  STATUS="$(kubectl -n "${NS}" exec "${POD}" -- bash -lc \
+    'mariadb --defaults-extra-file=/run/mysqld/.loja-probe.cnf -N -B \
+       -e "SHOW STATUS LIKE \"wsrep_cluster_size\"; SHOW STATUS LIKE \"wsrep_ready\"; SHOW STATUS LIKE \"wsrep_local_state_comment\";"' \
+    2>/dev/null || true)"
+  printf '%s\n' "${STATUS}"
+  echo "${STATUS}" | grep -q 'wsrep_cluster_size[[:space:]]*3' \
+    || { echo "  FALHA: wsrep_cluster_size diferente de 3."; FAIL=1; }
+  echo "${STATUS}" | grep -q 'wsrep_ready[[:space:]]*ON' \
+    || { echo "  FALHA: wsrep_ready diferente de ON."; FAIL=1; }
+  echo "${STATUS}" | grep -q 'wsrep_local_state_comment[[:space:]]*Synced' \
+    || { echo "  FALHA: no nao esta Synced."; FAIL=1; }
 else
-  echo "Nenhum pod do banco encontrado."
+  echo "FALHA: nenhum pod do banco encontrado."
+  FAIL=1
 fi
+
+echo
+if [ "${FAIL}" -ne 0 ]; then
+  echo "RESULTADO: ha falhas nas verificacoes acima."
+  exit 1
+fi
+echo "RESULTADO: cluster saudavel e dentro do esperado."

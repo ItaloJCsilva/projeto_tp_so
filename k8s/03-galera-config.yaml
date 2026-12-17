@@ -125,6 +125,29 @@ data:
         && grep -qE '^safe_to_bootstrap:[[:space:]]*1' "${GRASTATE}"
     }
 
+    # Arquivo de credenciais para as probes (healthcheck.sh).
+    # Fica em /run/mysqld, fora do datadir, para sobreviver ao
+    # SST do mariabackup (que apaga /var/lib/mysql, incluindo o
+    # .my-healthcheck.cnf criado pelo entrypoint). Assim um no
+    # que acabou de receber SST fica pronto sem precisar de um
+    # restart do pod para recriar o arquivo.
+    PROBE_CNF="/run/mysqld/.loja-probe.cnf"
+    mkdir -p /run/mysqld
+    (
+      umask 077
+      cat > "${PROBE_CNF}" <<CNF
+    [client]
+    user=root
+    password=${MARIADB_ROOT_PASSWORD}
+    [mariadb-client]
+    user=root
+    password=${MARIADB_ROOT_PASSWORD}
+    socket=/run/mysqld/mysqld.sock
+    CNF
+    )
+    chown mysql:mysql "${PROBE_CNF}" 2>/dev/null || true
+    chmod 600 "${PROBE_CNF}"
+
     # A senha vai como argumento porque o entrypoint oficial
     # remove MARIADB_ROOT_PASSWORD do ambiente antes do exec final.
     # Evite ":" na senha do root: ele e o separador do SST auth.
@@ -178,5 +201,5 @@ data:
       log "arquivo ${GRASTATE} ausente"
     fi
     log "Confirme que os outros nos do banco estao realmente desligados."
-    log "A recuperacao assistida esta em KUBERNETES_DEPLOY.md (secao 12)."
+    log "A recuperacao assistida esta em KUBERNETES_DEPLOY.md (secao 11)."
     exit 1

@@ -1,7 +1,7 @@
 # ============================================================
 # Estagio 1: build do Angular 20
 # ============================================================
-FROM node:20-alpine AS build
+FROM node:24.24.0-alpine AS build
 
 WORKDIR /app
 
@@ -15,7 +15,7 @@ RUN npm run build -- --configuration production
 # ============================================================
 # Estagio 2: runtime minimo com Nginx (somente arquivos estaticos)
 # ============================================================
-FROM nginx:alpine
+FROM nginx:1.30.9-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 

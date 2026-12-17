@@ -27,11 +27,16 @@ fi
 echo "Importando ${TAR} no containerd do k3s..."
 k3s ctr images import "${TAR}"
 
-echo "Garantindo a imagem do MariaDB..."
-k3s ctr images pull docker.io/library/mariadb:11.4.14 || {
-  echo "AVISO: nao foi possivel baixar mariadb:11.4.14." >&2
-  echo "Leve a imagem do MariaDB em um tar e importe com 'k3s ctr images import'." >&2
-}
+if k3s ctr images ls -q | grep -q 'docker.io/library/mariadb:11.8.10'; then
+  echo "Imagem do MariaDB ja importada."
+else
+  echo "Imagem do MariaDB ausente; tentando baixar do Docker Hub..."
+  k3s ctr images pull docker.io/library/mariadb:11.8.10 || {
+    echo "AVISO: nao foi possivel baixar mariadb:11.8.10." >&2
+    echo "Gere o tar em uma maquina com Docker (scripts/build-images.sh) e importe-o." >&2
+    exit 1
+  }
+fi
 
 echo
 echo "Imagens disponiveis:"

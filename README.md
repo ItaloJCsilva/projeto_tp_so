@@ -1,8 +1,20 @@
 # projeto_tp_so
 
-E-commerce de eletrônicos e hardware. O projeto completo (MySQL 8 + backend Spring Boot com Java 21 + frontend Angular) pode ser executado via Docker Compose. Para isso, consulte o [DOCKER_README.md](DOCKER_README.md).
+E-commerce de eletrônicos e hardware. O projeto completo (MySQL 8 + backend Spring Boot com Java 21 + frontend Angular) pode ser executado via Docker Compose. Para isso, consulte o [DOCKER_README.md](DOCKER_README.md). Para o trabalho de alta disponibilidade com **3 máquinas, k3s, MetalLB e MariaDB Galera**, use o guia [KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md).
 
 As instruções abaixo cobrem o desenvolvimento local (banco via Docker e backend via Maven).
+
+## Kubernetes HA (3 máquinas)
+
+O cluster do trabalho tem três nós, cada um rodando k3s server (control plane + etcd + worker), com:
+
+- 3 réplicas de frontend, backend e banco, uma por nó;
+- um único VIP na rede local entregue pelo MetalLB em modo L2;
+- MariaDB 11.8 + Galera com quórum 2 de 3 e dados em PVCs locais;
+- HPA do backend de 3 a 6 réplicas (mínimo 3);
+- testes de queda de pod, de banco e de máquina inteira.
+
+Comece pela seção 1 do [KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md). O guia cobre preparação das máquinas, instalação do k3s, MetalLB, build/import das imagens, deploy, testes, desligamento e recuperação do Galera.
 
 ## Estrutura atual
 
@@ -11,11 +23,12 @@ projeto_tp_so/
 ├── back/demo/                  # Backend Spring Boot 3.5.16 (Spring Security 6)
 ├── frontend/                   # Frontend Angular 20
 ├── database/scripts/init.sql   # Schema inicial do banco
-├── k8s/                        # Manifestos Kubernetes (inclui o HPA)
+├── k8s/                        # Manifestos Kubernetes (Galera, backend, frontend, HPA, MetalLB)
+├── scripts/                    # Instalação k3s, deploy, validação e testes
 ├── loadtest/                   # Script k6 e roteiro de resiliência
 ├── docker-compose.yml          # MySQL + backend + frontend
 ├── DOCKER_README.md            # Guia de execução completa via Docker
-├── KUBERNETES_DEPLOY.md        # Deploy no Minikube
+├── KUBERNETES_DEPLOY.md        # Guia do cluster k3s HA (3 máquinas + MetalLB + Galera)
 ├── .env.example                # Modelo das variáveis de ambiente
 ├── .gitignore
 └── README.md
@@ -474,18 +487,19 @@ curl http://localhost:8080/api/categorias
 curl http://localhost:8080/actuator/health
 ```
 
+
 ## 10. Teste de carga e resiliência
 
-O teste de carga usa k6 e o HPA do backend. O roteiro completo (instalação do k6, execução no Minikube e os quatro experimentos de resiliência) está em [loadtest/README.md](loadtest/README.md).
+O teste de carga usa k6 e o HPA do backend. O roteiro completo, já adaptado ao cluster k3s com VIP, está em [loadtest/README.md](loadtest/README.md). O roteiro de falhas de máquina fica na seção 9 do [KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md).
 
 Resumo:
 
-- `k8s/05-hpa.yaml`: HPA do backend (2 a 6 réplicas, alvo de 50% de CPU).
+- `k8s/09-hpa.yaml`: HPA do backend (mínimo 3, máximo 6, alvo de 60% de CPU).
 - `loadtest/teste.js`: 30 s até 50 VUs, 1 min até 200 VUs e 30 s até 0.
 - Thresholds: `http_req_failed < 5%` e `p(95) < 2000 ms`.
 
 ```bash
-# Com o Minikube e a aplicação no ar:
-kubectl apply -f k8s/05-hpa.yaml
-BASE_URL=$(minikube service frontend --url) k6 run loadtest/teste.js
+# Com o cluster k3s no ar e o VIP conhecido:
+export VIP=$(kubectl -n loja get svc frontend -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+BASE_URL=http://${VIP} k6 run loadtest/teste.js
 ```

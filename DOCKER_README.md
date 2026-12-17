@@ -322,10 +322,10 @@ Os três serviços usam `restart: unless-stopped`.
 
 ## 9. Segurança e tamanho das imagens
 
-- **Backend multi-stage:** o estágio de build usa `maven:3.9-eclipse-temurin-21`;
-  a imagem final usa `eclipse-temurin:21-jre-alpine` e contém apenas o JRE e o jar.
-- **Frontend multi-stage:** o build usa `node:20-alpine`; a imagem final usa
-  `nginx:alpine` e contém apenas o Nginx e os arquivos estáticos.
+- **Backend multi-stage:** o estágio de build usa `maven:3.9.16-eclipse-temurin-21`;
+  a imagem final usa `eclipse-temurin:21.0.13_9-jre-alpine` e contém apenas o JRE e o jar.
+- **Frontend multi-stage:** o build usa `node:24.24.0-alpine`; a imagem final usa
+  `nginx:1.30.9-alpine` e contém apenas o Nginx e os arquivos estáticos.
 - **Sem ferramentas de build na imagem final:** não há Maven, JDK completo,
   Node, npm, `node_modules`, código-fonte ou cache de build.
 - **Backend não-root:** o processo roda com o usuário `app`, criado no Dockerfile.
@@ -359,26 +359,30 @@ Docker Compose quanto no Kubernetes:
 proxy_pass http://backend:8080/api/;
 ```
 
-No Kubernetes:
+O projeto Kubernetes completo (3 nós k3s, MetalLB, MariaDB Galera, 3 réplicas
+por componente e testes de failover) está em
+[KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md). Resumo das diferenças em relação
+ao Compose:
 
-- crie um `Service` chamado `backend` na mesma namespace, apontando para os pods
-  do backend na porta `8080`;
-- o `Service` do frontend deve apontar para a porta `80` do container;
-- injete `DB_URL`, `DB_USER`, `DB_PASS`, `JWT_SECRET`, `ADMIN_EMAIL`,
-  `ADMIN_PASSWORD` e demais variáveis via `ConfigMap`/`Secret`;
-- a imagem já define `SPRING_PROFILES_ACTIVE=docker`, mas você pode sobrescrever;
-- use readiness/liveness probes:
-  - backend: `GET /actuator/health` na porta `8080`;
-  - frontend: `GET /` na porta `80`;
-- o Kubernetes não tem `depends_on`: use readiness probes, init containers ou
-  Jobs para garantir que o schema (`init.sql`) exista antes do backend;
-- para produção, prefira um MySQL gerenciado e execute o `init.sql` como
-  migração/Job. O `data.sql` roda na inicialização do backend e é idempotente.
+| Item | Docker Compose | Kubernetes |
+|---|---|---|
+| Banco | MySQL 8 | MariaDB 11.8 + Galera (3 réplicas) |
+| Driver/URL | `jdbc:mysql` | `jdbc:mariadb` (ConfigMap `loja-config`) |
+| Schema/seed | `init.sql` no primeiro boot + `data.sql` no backend | Job `db-init` único; backend com `SPRING_SQL_INIT_MODE=never` |
+| Configuração | `.env` | Secret `loja-secret` + ConfigMap `loja-config` |
+| Acesso | `localhost:8081` | VIP do MetalLB (Service `frontend` tipo `LoadBalancer`) |
+| Probes | healthcheck do Compose | readiness `/actuator/health/readiness` (inclui DB) e liveness `/actuator/health/liveness` (sem DB) |
 
-O Compose usa MySQL local; em Kubernetes, o serviço de banco não deve ser
-exposto publicamente.
+No Kubernetes não existe `depends_on`: o initContainer do backend espera a
+tabela `lojadb.categoria` existir, o Job `db-init` roda depois do Galera
+estar pronto e as probes controlam o tráfego. O MySQL Connector/J 8+ não é
+compatível com MariaDB 11.x; por isso o backend inclui também o
+MariaDB Connector/J e usa `jdbc:mariadb` no cluster.
 
----
+O Compose continua sendo a forma mais simples de desenvolvimento local. Para
+produção, troque as senhas, não exponha o banco e use TLS na frente do
+frontend.
+
 
 ## 11. Solução de problemas
 

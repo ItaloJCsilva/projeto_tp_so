@@ -2,8 +2,8 @@ import http from 'k6/http';
 import { check, sleep } from 'k6';
 
 // A URL base vem SEMPRE da variavel de ambiente BASE_URL.
-// Exemplo:
-//   BASE_URL=$(minikube service frontend --url) k6 run loadtest/teste.js
+// No cluster k3s, use o VIP do Service frontend. Exemplo:
+//   BASE_URL=http://192.168.1.240 k6 run loadtest/teste.js
 const BASE_URL = (__ENV.BASE_URL || '').replace(/\/+$/, '');
 
 if (!BASE_URL) {

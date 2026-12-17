@@ -1,11 +1,11 @@
 -- ============================================================
 -- Banco de dados do e-commerce de eletrônicos
--- Executado automaticamente pelo MySQL na primeira inicialização
+-- Executado automaticamente pelo MariaDB/MySQL na primeira inicialização
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS lojadb
     CHARACTER SET utf8mb4
-    COLLATE utf8mb4_0900_ai_ci;
+    COLLATE utf8mb4_unicode_ci;
 
 USE lojadb;
 
@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS categoria (
     PRIMARY KEY (id)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
-  COLLATE = utf8mb4_0900_ai_ci;
+  COLLATE = utf8mb4_unicode_ci;
 
 -- ============================================================
 -- Usuário
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS usuario (
     CONSTRAINT ck_usuario_papel CHECK (papel IN ('ADMIN', 'CLIENTE'))
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
-  COLLATE = utf8mb4_0900_ai_ci;
+  COLLATE = utf8mb4_unicode_ci;
 
 -- ============================================================
 -- Produto
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS produto (
     CONSTRAINT ck_produto_estoque CHECK (estoque >= 0)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
-  COLLATE = utf8mb4_0900_ai_ci;
+  COLLATE = utf8mb4_unicode_ci;
 
 -- ============================================================
 -- Pedido
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS pedido (
     CONSTRAINT ck_pedido_total CHECK (total >= 0)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
-  COLLATE = utf8mb4_0900_ai_ci;
+  COLLATE = utf8mb4_unicode_ci;
 
 -- ============================================================
 -- Item do pedido
@@ -107,4 +107,4 @@ CREATE TABLE IF NOT EXISTS item_pedido (
     CONSTRAINT ck_item_pedido_preco CHECK (preco_unitario >= 0)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
-  COLLATE = utf8mb4_0900_ai_ci;
+  COLLATE = utf8mb4_unicode_ci;

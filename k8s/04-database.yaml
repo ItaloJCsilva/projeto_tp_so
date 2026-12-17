@@ -1,5 +1,5 @@
 # ============================================================
-# Banco de dados: MariaDB 11.4 + Galera (3 nos).
+# Banco de dados: MariaDB 11.8 + Galera (3 nos).
 #
 # - StatefulSet com 3 replicas (db-0, db-1, db-2).
 # - Anti-affinity obrigatoria: um pod por no do cluster.
@@ -101,7 +101,7 @@ spec:
               topologyKey: kubernetes.io/hostname
       containers:
         - name: mariadb
-          image: mariadb:11.4.14
+          image: mariadb:11.8.10
           imagePullPolicy: IfNotPresent
           # O ENTRYPOINT oficial recebe /bin/bash, repassa o
           # controle ao script e o script chama o entrypoint de
@@ -162,7 +162,7 @@ spec:
               command:
                 - /bin/bash
                 - -c
-                - healthcheck.sh --connect --galera_online --galera_ready
+                - healthcheck.sh --defaults-extra-file=/run/mysqld/.loja-probe.cnf --connect --galera_online --galera_ready
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 60
@@ -171,7 +171,7 @@ spec:
               command:
                 - /bin/bash
                 - -c
-                - healthcheck.sh --connect --galera_online --galera_ready
+                - healthcheck.sh --defaults-extra-file=/run/mysqld/.loja-probe.cnf --connect --galera_online --galera_ready
             periodSeconds: 5
             timeoutSeconds: 5
             failureThreshold: 3
@@ -183,7 +183,7 @@ spec:
               command:
                 - /bin/bash
                 - -c
-                - healthcheck.sh --connect --innodb_initialized
+                - healthcheck.sh --defaults-extra-file=/run/mysqld/.loja-probe.cnf --connect --innodb_initialized
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3

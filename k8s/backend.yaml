@@ -1,0 +1,58 @@
+# O Nginx procura a API pelo nome backend na porta 8080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: loja
+spec:
+  selector: {app: backend}
+  trafficDistribution: PreferSameNode
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: loja
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  selector:
+    matchLabels: {app: backend}
+  template:
+    metadata:
+      labels: {app: backend}
+    spec:
+      # Dois pods deste componente nunca ficam no mesmo servidor.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: backend}
+      containers:
+        - name: backend
+          image: loja-backend:apresentacao
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef: {name: credenciais-loja}
+          env:
+            - name: DB_URL
+              value: "jdbc:mysql://lojadb:3306/lojadb?sslMode=PREFERRED&characterEncoding=UTF-8&connectTimeout=2500&socketTimeout=5000"
+            - {name: SPRING_PROFILES_ACTIVE, value: docker}
+            - {name: SPRING_SQL_INIT_MODE, value: never}
+            - {name: DB_POOL_SIZE, value: "5"}
+            - {name: JAVA_TOOL_OPTIONS, value: "-Xmx320m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC"}
+          resources:
+            requests: {memory: 320Mi, cpu: 150m}
+            limits: {memory: 640Mi}
+          # O Spring testa a conexao com o banco antes de receber trafego.
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: 8080}
+            periodSeconds: 4
+            timeoutSeconds: 3
+            failureThreshold: 2

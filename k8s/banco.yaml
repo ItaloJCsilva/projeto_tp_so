@@ -1,0 +1,71 @@
+# O MySQL Operator cria os servidores, os Routers e o Service lojadb.
+apiVersion: mysql.oracle.com/v2
+kind: InnoDBCluster
+metadata: {name: lojadb, namespace: loja}
+spec:
+  secretName: mysql-root
+  tlsUseSelfSigned: true
+  version: "26.10.0"
+  instances: 3
+  datadirVolumeClaimTemplate:
+    accessModes: [ReadWriteOnce]
+    resources:
+      requests: {storage: 5Gi}
+  podSpec:
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels: {component: mysqld}
+  router:
+    instances: 3
+    podSpec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {component: mysqlrouter}
+  service:
+    type: ClusterIP
+    defaultPort: mysql-rw
+---
+# Um unico Job espera o Router e carrega as tabelas e o catalogo.
+apiVersion: batch/v1
+kind: Job
+metadata: {name: preparar-banco, namespace: loja}
+spec:
+  activeDeadlineSeconds: 1200
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: iniciar
+          image: container-registry.oracle.com/mysql/community-server:26.10.0
+          env:
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef: {name: mysql-root, key: rootPassword}
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef: {name: credenciais-loja, key: DB_PASS}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              banco() { mysql -h lojadb -u root --connect-timeout=5 --default-character-set=utf8mb4 "$@"; }
+              until banco -e "SELECT 1" >/dev/null 2>&1; do sleep 5; done
+              banco < /sql/init.sql
+              banco lojadb < /sql/data.sql
+              case "$DB_PASS" in ""|*[!a-f0-9]*) exit 1 ;; esac
+              banco <<SQL
+              CREATE USER IF NOT EXISTS 'loja'@'%' IDENTIFIED BY '$DB_PASS';
+              GRANT SELECT, INSERT, UPDATE, DELETE ON lojadb.* TO 'loja'@'%';
+              SELECT COUNT(*) AS produtos FROM lojadb.produto;
+              SQL
+          volumeMounts:
+            - {name: sql, mountPath: /sql, readOnly: true}
+      volumes:
+        - name: sql
+          configMap: {name: sql-loja}

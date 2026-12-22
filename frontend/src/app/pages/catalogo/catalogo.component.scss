@@ -1,0 +1,147 @@
+.catalogo {
+  padding-top: 24px;
+  padding-bottom: 32px;
+}
+
+.cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.cabecalho h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.total {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.carregando {
+  display: flex;
+  justify-content: center;
+  padding: 64px 0;
+}
+
+.vazio {
+  text-align: center;
+}
+
+.vazio mat-icon {
+  width: 48px;
+  height: 48px;
+  font-size: 48px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.vazio p {
+  margin: 8px 0 0;
+}
+
+.dica {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 14px;
+}
+
+.grid-produtos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.produto-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.imagem-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 180px;
+  padding: 12px;
+  background: var(--mat-sys-surface-container-high);
+}
+
+.imagem-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+mat-card-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nome-produto {
+  display: -webkit-box;
+  overflow: hidden;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.nome-produto:hover {
+  color: var(--mat-sys-primary);
+}
+
+.preco-pix {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+
+.preco-parcelado {
+  margin: 0;
+}
+
+mat-card-actions {
+  padding: 0 16px 16px;
+}
+
+.botao-comprar {
+  width: 100%;
+}
+
+mat-paginator {
+  margin-top: 24px;
+  background: transparent;
+}
+
+@media (max-width: 1024px) {
+  .grid-produtos {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .grid-produtos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .cabecalho h1 {
+    font-size: 22px;
+  }
+
+  .imagem-link {
+    height: 140px;
+    padding: 8px;
+  }
+
+  .preco-pix {
+    font-size: 16px;
+  }
+}

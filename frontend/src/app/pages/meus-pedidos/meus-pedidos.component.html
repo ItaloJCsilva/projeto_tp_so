@@ -1,0 +1,51 @@
+<section class="container pedidos">
+  <h1>Meus pedidos</h1>
+
+  @if (carregando()) {
+    <div class="carregando">
+      <mat-spinner diameter="40" />
+    </div>
+  } @else if (pedidos().length === 0) {
+    <mat-card appearance="outlined" class="vazio">
+      <mat-card-content>
+        <mat-icon>receipt_long</mat-icon>
+        <p>Você ainda não fez nenhum pedido.</p>
+        <a mat-flat-button color="primary" routerLink="/">Ver produtos</a>
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <div class="lista">
+      @for (pedido of pedidos(); track pedido.id) {
+        <mat-card appearance="outlined" class="pedido">
+          <mat-card-header>
+            <mat-card-title>Pedido #{{ pedido.id }}</mat-card-title>
+            <mat-card-subtitle>
+              {{ pedido.data | date: 'dd/MM/yyyy HH:mm' }} ·
+              {{ rotuloStatus(pedido.status) }}
+            </mat-card-subtitle>
+          </mat-card-header>
+
+          <mat-card-content>
+            <div class="itens">
+              @for (item of pedido.itens; track item.produtoId) {
+                <div class="item">
+                  <span>{{ item.quantidade }}x {{ item.nomeProduto }}</span>
+                  <span>
+                    {{ item.subtotal | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+                  </span>
+                </div>
+              }
+            </div>
+
+            <div class="total">
+              <span>Total</span>
+              <strong>
+                {{ pedido.total | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+              </strong>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      }
+    </div>
+  }
+</section>

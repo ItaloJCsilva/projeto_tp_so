@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: loja
+spec:
+  replicas: 3
+  strategy:
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
+  selector:
+    matchLabels: {app: frontend}
+  template:
+    metadata:
+      labels: {app: frontend}
+    spec:
+      # Dois pods deste componente nunca ficam no mesmo servidor.
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {app: frontend}
+      containers:
+        - name: frontend
+          image: loja-frontend:apresentacao
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet: {path: /healthz, port: 80}
+            periodSeconds: 3
+          resources:
+            requests: {memory: 24Mi, cpu: 25m}
+            limits: {memory: 96Mi}
+---
+# Este e o unico endereco publico da loja. Ajuste o IP para sua rede.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: loja
+  annotations:
+    kube-vip.io/loadbalancerIPs: "192.168.0.240"
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  allocateLoadBalancerNodePorts: false
+  selector: {app: frontend}
+  ports:
+    - port: 80

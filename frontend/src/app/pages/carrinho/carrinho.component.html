@@ -1,0 +1,107 @@
+<section class="container carrinho">
+  <h1>Carrinho</h1>
+
+  @if (carrinho.itens().length === 0) {
+    <mat-card appearance="outlined" class="vazio">
+      <mat-card-content>
+        <mat-icon>remove_shopping_cart</mat-icon>
+        <p>Seu carrinho está vazio.</p>
+        <a mat-flat-button color="primary" routerLink="/">Ver produtos</a>
+      </mat-card-content>
+    </mat-card>
+  } @else {
+    <div class="tabela-wrapper">
+      <table mat-table [dataSource]="carrinho.itens()" class="tabela">
+        <ng-container matColumnDef="produto">
+          <th mat-header-cell *matHeaderCellDef>Produto</th>
+          <td mat-cell *matCellDef="let item">
+            <div class="produto">
+              <img
+                [src]="item.imagemUrl || '/sem-imagem.svg'"
+                [alt]="item.nome"
+                (error)="usarImagemPadrao($event)"
+              >
+              <a [routerLink]="['/produto', item.produtoId]">{{ item.nome }}</a>
+            </div>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="preco">
+          <th mat-header-cell *matHeaderCellDef>Preço (PIX)</th>
+          <td mat-cell *matCellDef="let item">
+            {{ carrinho.precoUnitario(item) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="quantidade">
+          <th mat-header-cell *matHeaderCellDef>Qtd.</th>
+          <td mat-cell *matCellDef="let item">
+            <input
+              class="quantidade"
+              type="number"
+              min="1"
+              [max]="item.estoque"
+              [value]="item.quantidade"
+              (change)="alterarQuantidade(item, $event)"
+              [attr.aria-label]="'Quantidade de ' + item.nome"
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="subtotal">
+          <th mat-header-cell *matHeaderCellDef>Subtotal</th>
+          <td mat-cell *matCellDef="let item">
+            <strong>
+              {{ subtotal(item) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+            </strong>
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="acoes">
+          <th mat-header-cell *matHeaderCellDef></th>
+          <td mat-cell *matCellDef="let item">
+            <button
+              mat-icon-button
+              color="warn"
+              [attr.aria-label]="'Remover ' + item.nome"
+              (click)="remover(item)"
+            >
+              <mat-icon>delete</mat-icon>
+            </button>
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+        <tr mat-row *matRowDef="let row; columns: colunas"></tr>
+      </table>
+    </div>
+
+    <div class="resumo">
+      <div class="total">
+        <span>Total (PIX)</span>
+        <strong>
+          {{ carrinho.total() | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+        </strong>
+      </div>
+
+      @if (!auth.isLoggedIn()) {
+        <p class="aviso">
+          Você precisa
+          <a routerLink="/login" [queryParams]="{ returnUrl: '/carrinho' }">entrar</a>
+          para finalizar o pedido.
+        </p>
+      }
+
+      <button
+        mat-flat-button
+        color="primary"
+        class="finalizar"
+        [disabled]="enviando()"
+        (click)="finalizar()"
+      >
+        <mat-icon>check_circle</mat-icon>
+        {{ enviando() ? 'Finalizando...' : 'Finalizar pedido' }}
+      </button>
+    </div>
+  }
+</section>

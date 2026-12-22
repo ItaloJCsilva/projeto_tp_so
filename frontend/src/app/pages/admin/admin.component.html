@@ -1,0 +1,120 @@
+<section class="container admin">
+  <div class="cabecalho">
+    <div>
+      <h1>Admin</h1>
+      <p class="subtitulo">Gerencie os produtos da loja.</p>
+    </div>
+
+    <div class="acoes">
+      <a mat-button routerLink="/">
+        <mat-icon>storefront</mat-icon>
+        Ver loja
+      </a>
+      <button mat-flat-button color="primary" (click)="abrirNovoProduto()">
+        <mat-icon>add</mat-icon>
+        Novo produto
+      </button>
+    </div>
+  </div>
+
+  @if (carregando()) {
+    <div class="carregando">
+      <mat-spinner diameter="28" />
+    </div>
+  }
+
+  <div class="tabela-wrapper">
+    <table mat-table [dataSource]="produtos()" class="tabela">
+      <ng-container matColumnDef="id">
+        <th mat-header-cell *matHeaderCellDef>ID</th>
+        <td mat-cell *matCellDef="let produto">{{ produto.id }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="nome">
+        <th mat-header-cell *matHeaderCellDef>Nome</th>
+        <td mat-cell *matCellDef="let produto">{{ produto.nome }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="categoria">
+        <th mat-header-cell *matHeaderCellDef>Categoria</th>
+        <td mat-cell *matCellDef="let produto">{{ produto.categoriaNome }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="preco">
+        <th mat-header-cell *matHeaderCellDef>Preço (PIX)</th>
+        <td mat-cell *matCellDef="let produto">
+          {{ (produto.precoPix ?? produto.preco) | currency: 'BRL' : 'symbol' : '1.2-2' : 'pt-BR' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estoque">
+        <th mat-header-cell *matHeaderCellDef>Estoque</th>
+        <td mat-cell *matCellDef="let produto">{{ produto.estoque }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="acoes">
+        <th mat-header-cell *matHeaderCellDef>Ações</th>
+        <td mat-cell *matCellDef="let produto">
+          <button mat-icon-button [attr.aria-label]="'Editar ' + produto.nome" (click)="editar(produto)">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button
+            mat-icon-button
+            color="warn"
+            [attr.aria-label]="'Excluir ' + produto.nome"
+            (click)="excluir(produto)"
+          >
+            <mat-icon>delete</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="colunas"></tr>
+      <tr mat-row *matRowDef="let produto; columns: colunas"></tr>
+    </table>
+
+    @if (!carregando() && produtos().length === 0) {
+      <p class="vazio">Nenhum produto cadastrado.</p>
+    }
+  </div>
+
+  <mat-paginator
+    [length]="total()"
+    [pageSize]="pageSize"
+    [pageIndex]="pageIndex()"
+    [hidePageSize]="true"
+    (page)="paginar($event)"
+  />
+
+  <mat-card appearance="outlined" class="teste-carga">
+    <mat-card-header>
+      <mat-card-title>Teste de carga</mat-card-title>
+      <mat-card-subtitle>
+        Demonstração: 50 chamadas paralelas a GET /api/teste/cpu. O teste principal é com k6.
+      </mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content class="teste-conteudo">
+      <button
+        mat-stroked-button
+        color="primary"
+        [disabled]="testando()"
+        (click)="dispararTesteCarga()"
+      >
+        <mat-icon>bolt</mat-icon>
+        {{ testando() ? 'Executando...' : 'Disparar 50 requisições' }}
+      </button>
+
+      @if (testando()) {
+        <mat-spinner diameter="24" />
+      }
+
+      @if (resultadoTeste(); as resultado) {
+        <p class="resultado">
+          <span class="ok">Sucesso: {{ resultado.sucesso }}</span>
+          <span class="falha">Falhas: {{ resultado.falhas }}</span>
+        </p>
+      }
+    </mat-card-content>
+  </mat-card>
+</section>

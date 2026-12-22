@@ -32,4 +32,8 @@ ENV SPRING_PROFILES_ACTIVE=docker
 
 EXPOSE 8080
 
+# Readiness inclui o banco; o liveness nao depende do banco.
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=5 \
+  CMD wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness || exit 1
+
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]

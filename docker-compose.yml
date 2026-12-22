@@ -9,7 +9,7 @@
 
 services:
   mysql:
-    image: mysql:8
+    image: mysql:8.4.13
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no arquivo .env}"
@@ -37,11 +37,13 @@ services:
       context: ./back/demo
       dockerfile: Dockerfile
     restart: unless-stopped
+    stop_grace_period: 25s
     depends_on:
       mysql:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      SPRING_SQL_INIT_MODE: always
       DB_URL: "jdbc:mysql://mysql:3306/lojadb?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=UTF-8"
       DB_USER: "${MYSQL_USER:-loja}"
       DB_PASS: "${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no arquivo .env}"
@@ -53,7 +55,7 @@ services:
       JPA_SHOW_SQL: "${JPA_SHOW_SQL:-false}"
     healthcheck:
       # O JRE Alpine inclui o wget do BusyBox.
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -74,7 +76,7 @@ services:
     ports:
       - "${FRONTEND_PORT:-8081}:80"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/healthz"]
       interval: 15s
       timeout: 5s
       retries: 5

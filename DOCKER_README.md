@@ -31,14 +31,15 @@ A ordem é garantida pelo Docker Compose:
 
 1. `mysql` inicia e precisa ficar `healthy` no healthcheck (`mysqladmin ping`).
 2. `backend` só inicia depois de `mysql` ficar `healthy`.
-3. `backend` também tem healthcheck em `/actuator/health`.
-4. `frontend` só inicia depois de `backend` ficar `healthy`.
+3. `backend` também tem healthcheck em `/actuator/health/readiness` (inclui o banco).
+4. `frontend` só inicia depois de `backend` ficar `healthy` e expõe `/healthz` no Nginx.
 
 Assim, o backend nunca sobe antes do banco, e o frontend nunca sobe antes do backend.
 
 O `database/scripts/init.sql` é executado pelo MySQL somente quando o volume está vazio.
-O `data.sql` do backend é executado na inicialização da aplicação e usa `INSERT IGNORE`
-para não duplicar categorias e produtos.
+No Docker Compose, `SPRING_SQL_INIT_MODE=always` faz o `data.sql` do backend rodar na
+inicialização da aplicação (com `INSERT IGNORE` para não duplicar categorias e produtos).
+Em cluster com 3 réplicas o padrão é `never`, com o seed executado uma única vez.
 
 ---
 
@@ -50,7 +51,7 @@ para não duplicar categorias e produtos.
 | `back/demo/Dockerfile` | Build multi-stage do backend (Maven/JDK 21 -> JRE 21 Alpine) |
 | `back/demo/.dockerignore` | Exclui `target`, configuração local, Git e IDEs do contexto |
 | `back/demo/src/main/resources/application-docker.properties` | Configuração do backend no perfil `docker`, baseada em variáveis de ambiente |
-| `frontend/Dockerfile` | Build multi-stage do Angular 20 (Node 20 -> Nginx Alpine) |
+| `frontend/Dockerfile` | Build multi-stage do Angular 20 (Node 24 -> Nginx Alpine) |
 | `frontend/.dockerignore` | Exclui `node_modules`, `dist`, cache e Git do contexto |
 | `frontend/nginx.conf` | Serve o Angular, faz fallback para `index.html` e proxy de `/api/` para `backend:8080` |
 | `.env.example` | Modelo das variáveis de ambiente |
@@ -182,7 +183,8 @@ Com a configuração padrão:
 | Produto por ID | http://localhost:8081/api/produtos/1 |
 | Login (POST) | http://localhost:8081/api/auth/login |
 | Pedidos do usuário (Bearer) | http://localhost:8081/api/pedidos/meus |
-| Health do backend (rede interna) | `docker compose exec backend wget -q -O - http://127.0.0.1:8080/actuator/health` |
+| Health do backend (rede interna) | `docker compose exec backend wget -q -O - http://127.0.0.1:8080/actuator/health/readiness` |
+| Health do frontend (Nginx) | http://localhost:8081/healthz |
 | MySQL pelo host | `127.0.0.1:3306`, banco `lojadb`, usuário `loja` |
 
 A API não é publicada diretamente no host por segurança. O acesso é feito pelo
@@ -211,10 +213,11 @@ curl -i http://localhost:8081/api/pedidos/meus \
   -H "Authorization: Bearer SEU_TOKEN"
 ```
 
-Testar o healthcheck do backend por dentro da rede:
+Testar os healthchecks do backend por dentro da rede:
 
 ```bash
-docker compose exec backend wget -q -O - http://127.0.0.1:8080/actuator/health
+docker compose exec backend wget -q -O - http://127.0.0.1:8080/actuator/health/readiness
+docker compose exec backend wget -q -O - http://127.0.0.1:8080/actuator/health/liveness
 ```
 
 Resultado esperado:
@@ -222,6 +225,9 @@ Resultado esperado:
 ```json
 {"status":"UP"}
 ```
+
+O `readiness` inclui a conexão com o banco; o `liveness` verifica apenas se a
+aplicação está viva, para que uma queda do banco não reinicie os três backends.
 
 ---
 
@@ -303,7 +309,7 @@ backend:
     mysql:
       condition: service_healthy
   healthcheck:
-    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health/readiness"]
 
 frontend:
   depends_on:
@@ -350,41 +356,7 @@ Para produção, além disso:
 
 ---
 
-## 10. Compatibilidade com Kubernetes
-
-O `nginx.conf` usa o host `backend` de propósito, para funcionar tanto no
-Docker Compose quanto no Kubernetes:
-
-```nginx
-proxy_pass http://backend:8080/api/;
-```
-
-O projeto Kubernetes completo (3 nós k3s, MetalLB, MariaDB Galera, 3 réplicas
-por componente e testes de failover) está em
-[KUBERNETES_DEPLOY.md](KUBERNETES_DEPLOY.md). Resumo das diferenças em relação
-ao Compose:
-
-| Item | Docker Compose | Kubernetes |
-|---|---|---|
-| Banco | MySQL 8 | MariaDB 11.8 + Galera (3 réplicas) |
-| Driver/URL | `jdbc:mysql` | `jdbc:mariadb` (ConfigMap `loja-config`) |
-| Schema/seed | `init.sql` no primeiro boot + `data.sql` no backend | Job `db-init` único; backend com `SPRING_SQL_INIT_MODE=never` |
-| Configuração | `.env` | Secret `loja-secret` + ConfigMap `loja-config` |
-| Acesso | `localhost:8081` | VIP do MetalLB (Service `frontend` tipo `LoadBalancer`) |
-| Probes | healthcheck do Compose | readiness `/actuator/health/readiness` (inclui DB) e liveness `/actuator/health/liveness` (sem DB) |
-
-No Kubernetes não existe `depends_on`: o initContainer do backend espera a
-tabela `lojadb.categoria` existir, o Job `db-init` roda depois do Galera
-estar pronto e as probes controlam o tráfego. O MySQL Connector/J 8+ não é
-compatível com MariaDB 11.x; por isso o backend inclui também o
-MariaDB Connector/J e usa `jdbc:mariadb` no cluster.
-
-O Compose continua sendo a forma mais simples de desenvolvimento local. Para
-produção, troque as senhas, não exponha o banco e use TLS na frente do
-frontend.
-
-
-## 11. Solução de problemas
+## 10. Solução de problemas
 
 ### Porta 8081 ou 3306 em uso
 
@@ -503,7 +475,7 @@ docker compose config
 
 ---
 
-## 12. Limpeza
+## 11. Limpeza
 
 Remover containers, rede, volume e imagens construídas localmente:
 
@@ -527,7 +499,7 @@ Evite `docker system prune -a --volumes` sem revisar o que será apagado.
 
 ---
 
-## 13. Checklist rápido
+## 12. Checklist rápido
 
 ```bash
 # 1. Configurar segredos

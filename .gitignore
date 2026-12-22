@@ -128,3 +128,5 @@ database/dumps/
 
 # ---------- Configuração local do backend ----------
 /back/demo/src/main/resources/application.properties
+/loja-imagens.tar
+/loja.tar.gz
